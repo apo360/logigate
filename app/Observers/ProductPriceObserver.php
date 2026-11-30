@@ -68,10 +68,11 @@ class ProductPriceObserver
     private function calculateFields(ProductPrice $price)
     {
         // imposto = venda * (taxID/100)
-        $price->taxAmount = ($price->venda * ($price->imposto / 100));
+        $price->venda_sem_iva = (new \App\Domains\Produtos\Services\ProdutoPriceRules())->vendaSemIva((float) $price->venda, $price->imposto);
+        $price->taxAmount = round((float) $price->venda - $price->venda_sem_iva, 2);
 
         // venda sem iva
-        $price->venda_sem_iva = $price->venda - $price->taxAmount;
+        // The sale price already includes VAT; use the shared domain rule above.
 
         // lucro = venda - custo
         $price->lucro = $price->venda - $price->custo;

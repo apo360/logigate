@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Barryvdh\DomPDF\Facade\Pdf;
-use App\Models\SalesInvoice;
 use App\Services\JasperService;
 use App\Services\LicenciamentoReportService;
 use App\Services\ReportService;
@@ -72,7 +70,7 @@ class RelatorioController extends AuthenticatedController
         ];
     
         $input = $jaspers[$tipo] ?? abort(404, 'Relatório não encontrado');
-        $output = storage_path("app/reports/relatorio_$tipo");
+        $output = storage_path("app/reports/relatorio_tipo");
 
         return view('relatorios.licenciamento', compact('relatorio', 'tipo'));
     }

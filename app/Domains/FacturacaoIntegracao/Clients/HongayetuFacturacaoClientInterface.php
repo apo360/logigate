@@ -12,6 +12,14 @@ interface HongayetuFacturacaoClientInterface
 
     public function actualizarCliente(int $id, array $payload, array $config = [], array $credenciais = []): array;
 
+    public function criarProduto(array $payload, array $config = [], array $credenciais = []): array;
+
+    public function actualizarProduto(int $id, array $payload, array $config = [], array $credenciais = []): array;
+
+    public function criarServico(array $payload, array $config = [], array $credenciais = []): array;
+
+    public function actualizarServico(int $id, array $payload, array $config = [], array $credenciais = []): array;
+
     public function listarFacturas(array $query = [], array $config = [], array $credenciais = []): array;
 
     public function consultarFactura(int $id, array $config = [], array $credenciais = []): array;

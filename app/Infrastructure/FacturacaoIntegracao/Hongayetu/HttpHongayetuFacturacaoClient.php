@@ -4,8 +4,8 @@ namespace App\Infrastructure\FacturacaoIntegracao\Hongayetu;
 
 use App\Domains\FacturacaoIntegracao\Clients\HongayetuFacturacaoClientInterface;
 use App\Domains\FacturacaoIntegracao\Exceptions\CredenciaisFacturacaoInvalidasException;
-use App\Domains\FacturacaoIntegracao\Exceptions\FacturaExternaFalhouException;
 use App\Domains\FacturacaoIntegracao\Exceptions\FacturacaoIntegracaoException;
+use App\Domains\FacturacaoIntegracao\Exceptions\FacturaExternaFalhouException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Http;
  * Classe responsável por interagir com a API de facturação do Hongayetu.
  * Implementa a interface `HongayetuFacturacaoClientInterface` e fornece métodos para listar, criar, atualizar clientes e facturas, bem como obter PDFs de facturas e listar bancos e estabelecimentos.
  */
-
 class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterface
 {
     // Define a base URL padrão para a API do Hongayetu
@@ -24,13 +23,13 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
     public function __construct(
         private readonly array $config = [],
         private readonly array $credenciais = [],
-    ) {
-    }
+    ) {}
 
     public function verificarCredenciais(array $config, array $credenciais): array
     {
         return $this->send('post', '/auth/verificar', [], [], $config, $credenciais);
     }
+
     /**
      * Bloco de métodos para interagir com a API do Hongayetu, incluindo listar, criar e atualizar clientes.
      * Cada método utiliza o método privado `send` para enviar a requisição HTTP apropriada, e o método `request` para configurar a requisição com as credenciais e configurações corretas. O método `normalize` é usado para padronizar a resposta da API, tratando erros e retornando os dados de forma consistente.
@@ -49,6 +48,27 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
     {
         return $this->send('put', "/facturacao/clientes/{$id}", $payload, [], $config, $credenciais);
     }
+
+    public function criarProduto(array $payload, array $config = [], array $credenciais = []): array
+    {
+        return $this->send('post', '/facturacao/produtos', $payload, [], $config, $credenciais, retry: false);
+    }
+
+    public function actualizarProduto(int $id, array $payload, array $config = [], array $credenciais = []): array
+    {
+        return $this->send('put', "/facturacao/produtos/{$id}", $payload, [], $config, $credenciais);
+    }
+
+    public function criarServico(array $payload, array $config = [], array $credenciais = []): array
+    {
+        return $this->send('post', '/facturacao/servicos', $payload, [], $config, $credenciais, retry: false);
+    }
+
+    public function actualizarServico(int $id, array $payload, array $config = [], array $credenciais = []): array
+    {
+        return $this->send('put', "/facturacao/servicos/{$id}", $payload, [], $config, $credenciais);
+    }
+
     // Fim do bloco de métodos para interagir com a API do Hongayetu
 
     /**
@@ -118,8 +138,9 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
         array $config = [],
         array $credenciais = [],
         array $headers = [],
+        bool $retry = true,
     ): array {
-        $request = $this->request($config, $credenciais);
+        $request = $this->request($config, $credenciais, $retry);
 
         if ($headers !== []) {
             $request = $request->withHeaders($headers);
@@ -135,7 +156,7 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
         return $this->normalize($response);
     }
 
-    private function request(array $config = [], array $credenciais = []): PendingRequest
+    private function request(array $config = [], array $credenciais = [], bool $retry = true): PendingRequest
     {
         $config = $this->resolveConfig($config);
         $credenciais = $this->resolveCredenciais($credenciais);
@@ -151,7 +172,7 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
             ->withToken($token)
             ->timeout(max(1, (int) ($config['timeout'] ?? 15)))
             ->retry(
-                max(0, (int) ($config['retry_attempts'] ?? $config['retry'] ?? 1)),
+                $retry ? max(0, (int) ($config['retry_attempts'] ?? $config['retry'] ?? 1)) : 1,
                 max(0, (int) ($config['retry_sleep'] ?? 250)),
                 throw: false,
             );
@@ -166,7 +187,7 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
             throw new CredenciaisFacturacaoInvalidasException('API URL da integração de facturação não configurada.');
         }
 
-        return $baseUrl . '/' . ltrim($path, '/');
+        return $baseUrl.'/'.ltrim($path, '/');
     }
 
     private function normalize(Response $response): array
@@ -249,6 +270,7 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
         foreach ($data as $key => $value) {
             if (in_array((string) $key, ['token', 'api_token', 'api_key', 'secret', 'password'], true)) {
                 $data[$key] = '***';
+
                 continue;
             }
 

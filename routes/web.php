@@ -197,6 +197,7 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session')])->group(fun
 
         // Rota para Inserir Grupo/Categoria de Produtos
         Route::post('/produto/grupo/insert', [ProdutoController::class, 'InsertGrupo'])->name('insert.grupo.produto');
+        Route::post('/produto/{produto}/sincronizar-facturacao', [ProdutoController::class, 'sincronizarFacturacao'])->name('produtos.sincronizar-facturacao');
         // toggle.produto
         Route::post('/produto/toggle/{id}', [ProdutoController::class, 'updateStatus'])->name('toggle.produto'); // updateStatus
         // Rota para Atualizar Preço do Produto

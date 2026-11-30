@@ -16,7 +16,7 @@ final class ProdutoPriceRules
             $price = $minPrice;
         }
 
-        $custo = (float) ($produto->price?->custo ?? 0);
+        $custo = (float) ($currentPrice?->custo ?? $produto->price?->custo ?? 0);
 
         if ($custo > 0) {
             $minAllowed = $custo * 1.10;

@@ -17,7 +17,7 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
         private readonly IntegracaoResolverService $resolver,
         ?OfficialHongayetuFacturacaoClient $client = null,
     ) {
-        $this->client = $client ?? new OfficialHongayetuFacturacaoClient();
+        $this->client = $client ?? new OfficialHongayetuFacturacaoClient;
     }
 
     public function testConnection(int $empresaId): ResultadoTesteIntegracaoDTO
@@ -65,6 +65,26 @@ class HttpHongayetuFacturacaoClient implements HongayetuFacturacaoClientInterfac
     public function listarFacturas(array $query = [], array $config = [], array $credenciais = []): array
     {
         return $this->client->listarFacturas($query, $config, $credenciais);
+    }
+
+    public function criarProduto(array $payload, array $config = [], array $credenciais = []): array
+    {
+        return $this->client->criarProduto($payload, $config, $credenciais);
+    }
+
+    public function actualizarProduto(int $id, array $payload, array $config = [], array $credenciais = []): array
+    {
+        return $this->client->actualizarProduto($id, $payload, $config, $credenciais);
+    }
+
+    public function criarServico(array $payload, array $config = [], array $credenciais = []): array
+    {
+        return $this->client->criarServico($payload, $config, $credenciais);
+    }
+
+    public function actualizarServico(int $id, array $payload, array $config = [], array $credenciais = []): array
+    {
+        return $this->client->actualizarServico($id, $payload, $config, $credenciais);
     }
 
     public function consultarFactura(int $id, array $config = [], array $credenciais = []): array
