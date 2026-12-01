@@ -5,6 +5,7 @@ namespace App\Livewire\Processo;
 use App\Application\Processo\Actions\EmitirNotaDespesaProcessoAction;
 use App\Application\Processo\Actions\ExportarDeclaracaoAsycudaAction;
 use App\Application\Processo\Actions\GerarExtratoMercadoriaProcessoAction;
+use App\Application\Processo\Actions\GerarRequisicaoProcessoAction;
 use App\Application\Processo\Actions\GerarTxtProcessoAction;
 use App\Application\Processo\Services\ProcessoTenantAccessService;
 use App\Models\PautaAduaneira;
@@ -101,6 +102,14 @@ final class ProcessoShow extends Component
         );
     }
 
+    public function gerarCartaDiversa(GerarRequisicaoProcessoAction $action): ?BinaryFileResponse
+    {
+        return $this->downloadFromAction(
+            fn () => $action->execute(Auth::user(), $this->processo),
+            'Carta diversa gerada com sucesso.'
+        );
+    }
+
     public function exportarAsyscudaJson(ExportarDeclaracaoAsycudaAction $action): ?StreamedResponse
     {
         try {
@@ -127,7 +136,7 @@ final class ProcessoShow extends Component
 
             return response()->download($result['path'], $result['filename'], [
                 'Content-Type' => $result['mime'],
-            ]);
+            ])->deleteFileAfterSend(true);
         } catch (HttpExceptionInterface $e) {
             throw $e;
         } catch (\Illuminate\Auth\Access\AuthorizationException $e) {

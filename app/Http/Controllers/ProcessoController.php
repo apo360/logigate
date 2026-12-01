@@ -6,7 +6,6 @@ use App\Application\Processo\Actions\ExcluirProcessoAction;
 use App\Application\Processo\Actions\FinalizarProcessoAction;
 use App\Application\Processo\Queries\ListarProcessosFinalizaveisQuery;
 use App\Domains\Banco\Services\BancoListService;
-use App\Models\ContaCorrente;
 use App\Models\Estancia;
 use App\Models\Mercadoria;
 use App\Models\Pais;
@@ -26,7 +25,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use PHPJasper\PHPJasper;
 use SimpleXMLElement;
 
 class ProcessoController extends AuthenticatedController
@@ -35,79 +33,6 @@ class ProcessoController extends AuthenticatedController
     {
         parent::__construct();
         $this->authorizeResource(Processo::class, 'processo');
-    }
-
-    function numeroParaExtenso($numero) {
-        $unidades = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
-        $dezenas = ['', 'dez', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
-        $dez_a_vinte = ['dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
-        $centenas = ['', 'cem', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
-        $milhares = ['mil', 'milhão', 'bilhão'];
-    
-        // Formatar número para ter sempre duas casas decimais
-        $numero = number_format($numero, 2, '.', '');
-        list($inteiro, $centavos) = explode('.', $numero);
-        $inteiro = intval($inteiro);
-        $centavos = intval($centavos);
-    
-        // Função interna para converter um número menor que 1000
-        function converteMenorQueMil($num) {
-            global $unidades, $dezenas, $dez_a_vinte, $centenas;
-            $extenso = '';
-    
-            if ($num == 100) return 'cem';
-    
-            if ($num >= 100) {
-                $extenso .= $centenas[intval($num / 100)];
-                $num %= 100;
-                if ($num > 0) $extenso .= ' e ';
-            }
-    
-            if ($num >= 10 && $num <= 19) {
-                $extenso .= $dez_a_vinte[$num - 10];
-            } else {
-                if ($num >= 20) {
-                    $extenso .= $dezenas[intval($num / 10)];
-                    $num %= 10;
-                    if ($num > 0) $extenso .= ' e ';
-                }
-                if ($num > 0) {
-                    $extenso .= $unidades[$num];
-                }
-            }
-    
-            return $extenso;
-        }
-    
-        // Converter a parte inteira
-        $partes = [];
-        $milharesIndex = 0;
-    
-        while ($inteiro > 0) {
-            $parte = $inteiro % 1000;
-            if ($parte > 0) {
-                $prefixo = converteMenorQueMil($parte);
-                if ($milharesIndex > 0) {
-                    if ($parte == 1 && $milharesIndex == 1) {
-                        $prefixo = 'mil';
-                    } else {
-                        $prefixo .= ' ' . $milhares[$milharesIndex - 1];
-                    }
-                }
-                array_unshift($partes, $prefixo);
-            }
-            $inteiro = intval($inteiro / 1000);
-            $milharesIndex++;
-        }
-    
-        $extenso = implode(' ', $partes) . ' Kwanzas';
-    
-        // Adicionar os centavos, se houver
-        if ($centavos > 0) {
-            $extenso .= ' e ' . converteMenorQueMil($centavos) . ' cêntimos';
-        }
-    
-        return ucfirst($extenso);
     }
 
     /**
@@ -268,256 +193,38 @@ class ProcessoController extends AuthenticatedController
     /**
      * Metodo para imprimir Nota de Despesas do Processo
      */
-    public function printNotaDespesa($ProcessoID){
-
+    public function printNotaDespesa($ProcessoID)
+    {
         $processo = $this->resolveAuthorizedProcesso($ProcessoID, 'print');
-        $emolumentoTarifa = EmolumentoTarifa::where('processo_id', $processo->id)->first();
+        $result = app(\App\Application\Processo\Actions\EmitirNotaDespesaProcessoAction::class)
+            ->execute(Auth::user(), $processo);
 
-        // Caminho completo para o template .jasper
-        $input = base_path('reports/nota_despesa.jrxml'); // Certifique-se de que este arquivo existe
-        $output = base_path('reports');
-
-        $logoPath = public_path('logos/' . \App\Support\TenantContext::empresa()->Logotipo);
-
-        $params = [
-            'Empresa' => \App\Support\TenantContext::empresa()->Empresa,
-            'Designacao' => 'Despachante Oficial',
-            'Cedula' => \App\Support\TenantContext::empresa()->Cedula,
-            'NIF' => \App\Support\TenantContext::empresa()->NIF,
-            'P_user' => Auth::user()->name,
-            'Endereco_completo' => \App\Support\TenantContext::empresa()->Endereco_completo  ?? '',
-            'Provincia' => \App\Support\TenantContext::empresa()->provincia->Nome  ?? '',
-            'logotipo' => $logoPath,
-
-            // Cliente
-            'Cliente' => $processo->cliente->CompanyName  ?? '',
-            'Ref_Cliente' => $processo->cliente->RefCliente  ?? '',
-            'Cli_NIF' => $processo->cliente->CustomerTaxID  ?? '',
-
-            // Processo
-            'ProcessoID' => $processo->id,
-            'NrProcesso' => $processo->NrProcesso ?? '',
-            'ContaDespacho' => $processo->ContaDespacho  ?? '',
-            'Cambio' => $processo->Cambio ?? '0.00',
-            'ValorAduaneiro' => $processo->ValorAduaneiro  ?? '0.00',
-            'Fob_total' => $processo->cif  ?? '0.00',
-            'Moeda' => $processo->Moeda  ?? '',
-            'NrDU' => $processo->NrDU  ?? '',
-            'N_Dar' => $processo->N_Dar  ?? '',
-            'DataAbertura' => $processo->DataAbertura ?? '',
-
-            // Transporte
-            'MarcaFiscal'  => $processo->MarcaFiscal  ?? '',
-            'BLC_Porte' => $processo->BLC_Porte  ?? '',
-            'Pais_origem' => $processo->paisOrigem->pais ?? '',
-            'Pais_destino' => $processo->paisDestino->pais ?? '',
-            'TipoTransporte' => $processo->tipoTransporte->descricao ?? '',
-            'registo_transporte' => $processo->registo_transporte  ?? '',
-            'nacionalidade_transporte' => $processo->paisOrigem->pais  ?? '',
-            'DataChegada' => $processo->DataChegada ?? '',
-
-            // Tarifas
-            'direitos' => $emolumentoTarifa->direitos ?? '0.00',
-            'emolumentos' => $emolumentoTarifa->emolumentos  ?? '0.00',
-            'porto' => $emolumentoTarifa->porto  ?? '0.00',
-            'terminal' => $emolumentoTarifa->terminal  ?? '0.00',
-            'lmc' => $emolumentoTarifa->lmc  ?? '0.00',
-            'navegacao' => $emolumentoTarifa->navegacao  ?? '0.00',
-            'inerentes' => $emolumentoTarifa->inerentes  ?? '0.00',
-            'frete' => $emolumentoTarifa->frete  ?? '0.00',
-            'carga_descarga' => $emolumentoTarifa->carga_descarga  ?? '0.00',
-            'deslocacao' => $emolumentoTarifa->deslocacao  ?? '0.00',
-            'selos' => $emolumentoTarifa->selos  ?? '0.00',
-            'iva_aduaneiro' => $emolumentoTarifa->iva_aduaneiro  ?? '0.00',
-            'iec' => $emolumentoTarifa->iec  ?? '0.00',
-            'impostoEstatistico' => $emolumentoTarifa->impostoEstatistico  ?? '0.00',
-            'juros_mora' => $emolumentoTarifa->juros_mora  ?? '0.00',
-            'caucao' => $emolumentoTarifa->caucao  ?? '0.00',
-            'honorario' => $emolumentoTarifa->honorario  ?? '0.00',
-            'honorario_iva' => $emolumentoTarifa->honorario_iva  ?? '0.00',
-            'orgaos_ofiais' => $emolumentoTarifa->orgaos_ofiais  ?? '0.00',
-            'guia_fiscal' => $emolumentoTarifa->guia_fiscal ?? '0.00',   /// Esta linha deve ser o somatório de todas as linhas acima
-              
-        ];
-
-        // Definir os parâmetros
-        $options = [
-            'format' => ['pdf'],
-            'locale' => 'en',
-            'params' => $params,
-            'db_connection' => [
-                'driver' => env('DB_CONNECTION', 'mysql'),
-                'host' => env('DB_HOST', '127.0.0.1'),
-                'port' => env('DB_PORT', '3306'),
-                'database' => env('DB_DATABASE', 'forge'),
-                'username' => env('DB_USERNAME', 'forge'),
-                'password' => env('DB_PASSWORD', ''),
-                'jdbc_driver' => 'com.mysql.cj.jdbc.Driver', // Driver JDBC para MySQL
-                'jdbc_url' => 'jdbc:mysql://' . env('DB_HOST') . ':' . env('DB_PORT') . '/' . env('DB_DATABASE'),
-            ],
-        ];
-
-        $jasper = new PHPJasper();
-
-        $jasper->process($input, $output, $options)->execute();
-
-        $file = $output . '/nota_despesa.pdf';
-
-        if (!file_exists($file)) {abort(404);}
-
-        return response()->file($file);
+        return response()->file($result['path'])->deleteFileAfterSend(true);
     }
 
-    /**
-     * Metodo para imprimir a Carta Diversa do Processos
-     */
     public function printCartaDiversa(Request $request, $ProcessoID)
     {
-        $request->merge([
-            'valor' => (float) str_replace(',', '.', $request->valor),
-            'saldoCliente' => (float) str_replace(',', '.', $request->saldoCliente),
-            'fobTotal' => (float) str_replace(',', '.', $request->fobTotal),
-        ]);
-        // Validar dados recebidos
-        $request->validate([
-            'valor' => 'required|numeric|min:0',
-            'saldoCliente' => 'required|numeric',
-            'fobTotal' => 'required|numeric|min:0',
-            'emitirComFatura' => 'nullable|boolean',
-        ]);
-
-        // Caminho completo para o template .jasper
-        $input = base_path('reports/Requisicao.jrxml'); // Certifique-se de que este arquivo existe
-        $output = base_path('reports');
-
-        // Identificar se o Cliente e o Processos Existem
         $processo = $this->resolveAuthorizedProcesso($ProcessoID, 'print');
-        $clienteID = $processo->cliente->id;
-
-        // Pegar saldo Anterior
-        $saldoClienteAnterior = (float) $request->saldoCliente;
-
-        // Variaveis para inserir na conta corrente
-        ContaCorrente::create([
-            'cliente_id' => $clienteID,
-            'valor' => $request->valor,
-            'tipo' => 'debito',
-            'descricao' => 'Desconto Refrente ao Processo Nº : '.$processo->NrProcesso,
-            'data' => now(),
-        ]);
-
-       // Obter saldo Actual
-       $saldoClienteActual = ContaCorrente::where('cliente_id', $clienteID)->get()
-       ->sum(fn ($transacao) => $transacao->tipo === 'credito' ? $transacao->valor : -$transacao->valor);
-
-        // Verificar se o Usuario Quer facturas
-        if($request->emitirComFatura){
-            // Verificar condições de saldo para emissão de facturas
-            $valorPagar = (float) $request->valor;
-
-            // Se o valor cobre
-            if($saldoClienteAnterior >= $valorPagar){
-                // Emitir uma Factura recibo (FR Paga)
-                $this->emitirFatura($clienteID, $valorPagar, 'FR', $processo->NrProcesso);
-            }
-
-            // Se saldo menor que 0
-            elseif($saldoClienteAnterior <= 0){
-                // Emitir uma Factura Comercial (FT)
-                $this->emitirFatura($clienteID, $valorPagar, 'FT', $processo->NrProcesso);
-            }
-
-            // Se saldo menor que o valor a pagar e maior que zero
-            elseif($saldoClienteAnterior > 0 && $saldoClienteAnterior < $valorPagar){
-                // Emitir duas Facturas uma FR e FT
-                $valorFT = $valorPagar - $saldoClienteAnterior; // Factura de Divida
-                $this->emitirFatura($clienteID, $saldoClienteAnterior, 'FR', $processo->NrProcesso);
-                $this->emitirFatura($clienteID, $valorFT, 'FT', $processo->NrProcesso);
-            }
-
+        if ($request->filled('valor') && is_string($request->input('valor'))) {
+            $request->merge(['valor' => str_replace(',', '.', $request->input('valor'))]);
         }
+        $validated = $request->validate([
+            'valor' => ['nullable', 'numeric', 'min:0.01', 'max:999999999999.99'],
+            'emitirComFatura' => ['nullable', 'boolean', 'declined'],
+        ], ['emitirComFatura.declined' => 'Emita a factura na área de facturação antes de imprimir a requisição.']);
+        $result = app(\App\Application\Processo\Actions\GerarRequisicaoProcessoAction::class)
+            ->execute(Auth::user(), $processo, isset($validated['valor']) ? (float) $validated['valor'] : null);
 
-        // Função para transformar o numerario em descritivo (Valor ($request->valor))
-        $descricaoValorPagar = $this->numeroParaExtenso($request->valor);
-
-        // Enviar Parametros para Report
-        $params = [
-            'ProcessoID' => $processo->id,
-            'saldo' => $saldoClienteAnterior,
-            'saldoActual' => $saldoClienteActual,
-            'descricao' => $descricaoValorPagar,
-            'logotipo' => \App\Support\TenantContext::empresa()->Logotipo,
-        ];
-
-        $jasper = new PHPJasper();
-
-         // Definir os parâmetros
-         $options = [
-            'format' => ['pdf'],
-            'locale' => 'en',
-            'params' => $params,
-            'db_connection' => [
-                'driver' => env('DB_CONNECTION', 'mysql'),
-                'host' => env('DB_HOST', '127.0.0.1'),
-                'port' => env('DB_PORT', '3306'),
-                'database' => env('DB_DATABASE', 'forge'),
-                'username' => env('DB_USERNAME', 'forge'),
-                'password' => env('DB_PASSWORD', ''),
-                'jdbc_driver' => 'com.mysql.cj.jdbc.Driver', // Driver JDBC para MySQL
-                'jdbc_url' => 'jdbc:mysql://' . env('DB_HOST') . ':' . env('DB_PORT') . '/' . env('DB_DATABASE'),
-            ],
-        ];
-
-        $jasper->process(
-            $input,
-            $output,
-            $options
-        )->execute();
-
-        $file = $output . '/Requisicao.pdf';
-
-        if (!file_exists($file)) {
-            abort(404);
-        }
-
-        return response()->file($file);
-        
+        return response()->file($result['path'])->deleteFileAfterSend(true);
     }
 
-    public function printExtratoMercadoria($ProcessoID){
-
+    public function printExtratoMercadoria($ProcessoID)
+    {
         $processo = $this->resolveAuthorizedProcesso($ProcessoID, 'print');
+        $result = app(\App\Application\Processo\Actions\GerarExtratoMercadoriaProcessoAction::class)
+            ->execute(Auth::user(), $processo);
 
-        // Caminho completo para o template .jasper
-        $input = base_path('reports/extrato_mercadoria.jrxml'); // Certifique-se de que este arquivo existe
-        $output = base_path('reports');
-
-        // Definir os parâmetros
-        $options = [
-            'format' => ['pdf'],
-            'locale' => 'en',
-            'params' => ['id' => $processo->id],
-            'db_connection' => [
-                'driver' => env('DB_CONNECTION', 'mysql'),
-                'host' => env('DB_HOST', '127.0.0.1'),
-                'port' => env('DB_PORT', '3306'),
-                'database' => env('DB_DATABASE', 'forge'),
-                'username' => env('DB_USERNAME', 'forge'),
-                'password' => env('DB_PASSWORD', ''),
-                'jdbc_driver' => 'com.mysql.cj.jdbc.Driver', // Driver JDBC para MySQL
-                'jdbc_url' => 'jdbc:mysql://' . env('DB_HOST') . ':' . env('DB_PORT') . '/' . env('DB_DATABASE'),
-            ],
-        ];
-
-        $jasper = new PHPJasper();
-
-        $jasper->process($input, $output, $options)->execute();
-
-        $file = $output . '/extrato_mercadoria.pdf';
-
-        if (!file_exists($file)) {abort(404);}
-
-        return response()->file($file);
+        return response()->file($result['path'])->deleteFileAfterSend(true);
     }
 
     // Estrutura Basica

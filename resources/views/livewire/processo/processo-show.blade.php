@@ -446,7 +446,7 @@
                     </div>
                     <div class="mb-3">
                         <label>FOB Total</label>
-                        <input type="text" class="form-control" id="fobTotal" value="{{ $processo->emolumentoTarifa->guia_fiscal ?? 0.00 }}" readonly>
+                        <input type="text" class="form-control" id="fobTotal" value="{{ $processo->guia_fiscal ?? 0.00 }}" readonly>
                     </div>
                     <div id="mensagemSaldo" class="alert"></div>
                     <div id="opcaoProsseguir" style="display:none;" class="mb-3">
@@ -465,9 +465,7 @@
                         <label>Valor da Parcela</label>
                         <input type="number" class="form-control" id="valorParcela" name="valorParcela" placeholder="Digite o valor" disabled>
                     </div>
-                    <div class="form-check mb-3">
-                        <input type="checkbox" class="form-check-input" id="emitirComFatura"> Emitir com Fatura
-                    </div>
+                    <p class="text-sm text-gray-600">A requisição não altera o saldo. Emita a factura na área de facturação.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
@@ -566,11 +564,8 @@
                     url: "{{ route('processos.imprimirCarta', ['ProcessoID' => ':ProcessoID']) }}".replace(':ProcessoID', ProcessoID),
                     type: "POST",
                     data: {
-                        saldoCliente: $("#saldoCliente").val(),
-                        fobTotal: $("#fobTotal").val(),
                         modoPagamento: $("#modoPagamento").val(),
                         valor: $("#valorParcela").val() || null,
-                        emitirComFatura: $("#emitirComFatura").is(":checked") ? 1 : 0,
                         _token: "{{ csrf_token() }}"
                     },
                     xhrFields: { responseType: "blob" },
