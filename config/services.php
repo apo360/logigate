@@ -24,6 +24,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'whatsapp' => [
+        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+    ],
+
     'appypay' => [
 
         // OAuth (GPO)
@@ -44,7 +49,6 @@ return [
         // Webhook
         'webhook_secret' => env('APPYPAY_WEBHOOK_SECRET'),
     ],
-
 
     'resend' => [
         'key' => env('RESEND_KEY'),

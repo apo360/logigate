@@ -3,43 +3,25 @@
 namespace App\Http\Controllers\ClientePortal;
 
 use App\Application\Arquivo\Services\ArquivoStorageService;
+use App\Application\ClientePortal\Services\ClientePortalConsultaService;
 use App\Application\Arquivo\Actions\UploadDocumentoClientePortalAction;
 use App\Domains\Arquivo\Enums\DocumentoCategoriaEnum;
 use App\Domains\Arquivo\ValueObjects\S3Path;
 use App\Http\Controllers\Controller;
-use App\Models\Customer;
 use App\Models\DocumentoArquivo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\View as ViewFactory;
 use Illuminate\View\View;
 
 class ClientePortalDocumentoController extends Controller
 {
-    public function index(): RedirectResponse|View
+    public function index(ClientePortalConsultaService $consulta): View
     {
         $portal = Auth::guard('cliente_portal')->user();
         $customer = $portal->customer;
-        $documentos = DocumentoArquivo::query()
-            ->with('uploadedBy:id,name')
-            ->where('empresa_id', $portal->empresa_id)
-            ->where('customer_id', $portal->customer_id)
-            ->where('contexto', 'customer')
-            ->where('documentable_type', Customer::class)
-            ->where('documentable_id', $portal->customer_id)
-            ->latest('id')
-            ->limit(100)
-            ->get()
-            ->filter(fn (DocumentoArquivo $documento): bool => Gate::forUser($portal)->allows('viewPortal', $documento))
-            ->values();
-
-        if (! ViewFactory::exists('WebSite.ClienteAppPage.documentos')) {
-            return redirect()
-                ->route('cliente.portal.dashboard')
-                ->with('status', 'A listagem de documentos do Portal Cliente ainda não possui uma view dedicada.');
-        }
+        $documentos = $consulta->documentos($portal)->latest('id')->paginate(15);
 
         return view('WebSite.ClienteAppPage.documentos', compact('portal', 'customer', 'documentos'));
     }
@@ -75,9 +57,6 @@ class ClientePortalDocumentoController extends Controller
         $documento = DocumentoArquivo::query()
             ->where('empresa_id', $portal->empresa_id)
             ->where('customer_id', $portal->customer_id)
-            ->where('contexto', 'customer')
-            ->where('documentable_type', Customer::class)
-            ->where('documentable_id', $portal->customer_id)
             ->whereKey($documentoId)
             ->firstOrFail();
 

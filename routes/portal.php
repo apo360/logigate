@@ -3,6 +3,7 @@
 use App\Http\Controllers\ClientePortal\Auth\ClientePortalLoginController;
 use App\Http\Controllers\ClientePortal\Auth\ClientePortalLogoutController;
 use App\Http\Controllers\ClientePortal\Auth\ClientePortalResetPasswordController;
+use App\Http\Controllers\ClientePortal\Auth\ClientePortalSetPasswordController;
 use App\Http\Controllers\ClientePortal\ClientePortalDashboardController;
 use App\Http\Controllers\ClientePortal\ClientePortalDocumentoController;
 use App\Http\Controllers\ClientePortal\ClientePortalEmpresaContextController;
@@ -17,6 +18,10 @@ Route::prefix('portal-cliente')
         Route::post('/Acesso', [ClientePortalLoginController::class, 'store'])->name('login.submit');
         Route::get('/Recuperar-Senha', [ClientePortalResetPasswordController::class, 'show'])->name('password.reset');
         Route::post('/Recuperar-Senha', [ClientePortalResetPasswordController::class, 'store'])->name('password.reset.submit');
+        Route::get('/Definir-Senha/{notification}', [ClientePortalSetPasswordController::class, 'show'])
+            ->whereUuid('notification')->middleware('throttle:20,1')->name('password.setup');
+        Route::post('/Definir-Senha/{notification}', [ClientePortalSetPasswordController::class, 'store'])
+            ->whereUuid('notification')->middleware('throttle:10,1')->name('password.setup.submit');
 
         Route::middleware(['auth:cliente_portal', 'cliente.portal.active'])->group(function () {
             Route::get('/dashboard', ClientePortalDashboardController::class)->name('dashboard');
@@ -26,7 +31,7 @@ Route::prefix('portal-cliente')
             Route::get('/processos/{processoId}', [ClientePortalProcessoController::class, 'show'])
                 ->whereNumber('processoId')
                 ->name('processos.show');
-            
+
             Route::get('/licenciamentos', [ClientePortalLicenciamentoController::class, 'index'])->name('licenciamentos.index');
             Route::get('/licenciamentos/{licenciamentoId}', [ClientePortalLicenciamentoController::class, 'show'])
                 ->whereNumber('licenciamentoId')

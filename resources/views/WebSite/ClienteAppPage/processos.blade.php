@@ -1,0 +1,10 @@
+@extends('WebSite.ClienteAppPage.layout')
+@section('title', 'Meus processos')
+@section('content')
+<div class="page-heading"><div><p class="eyebrow">ACOMPANHAMENTO</p><h1>Meus processos</h1><p>Consulte a informação e os documentos da sua operação.</p></div><span class="count-pill">{{ $processos->total() }} {{ $processos->total() === 1 ? 'processo' : 'processos' }}</span></div>
+<section class="panel"><form class="process-filters" action="{{ route('cliente.portal.processos.index') }}" method="GET" role="search" aria-label="Pesquisar processos"><div class="search-field"><label for="process-search">Pesquisar processo</label><div class="search-input">@include('WebSite.ClienteAppPage.partials.icon', ['icon' => 'search'])<input id="process-search" name="q" value="{{ $q }}" maxlength="100" placeholder="Número, referência, descrição, DU ou BL"></div></div><div><label for="process-state">Estado</label><select name="estado" id="process-state"><option value="">Todos os estados</option>@foreach($estados as $option)<option value="{{ $option }}" @selected($estado === $option)>{{ $option }}</option>@endforeach</select></div><button class="button button-primary" type="submit">Pesquisar</button>@if($q !== '' || $estado !== '')<a class="text-link" href="{{ route('cliente.portal.processos.index') }}">Limpar filtros</a>@endif</form>
+    @if($q !== '' || $estado !== '')<p class="filter-summary" role="status">{{ $processos->total() }} resultados{{ $q !== '' ? ' para “'.$q.'”' : '' }}{{ $estado !== '' ? ' · '.$estado : '' }}</p>@endif
+    @include('WebSite.ClienteAppPage.partials.processos-table', ['emptyTitle' => ($q !== '' || $estado !== '') ? 'Nenhum processo encontrado' : 'Ainda não tem processos', 'emptyDescription' => ($q !== '' || $estado !== '') ? 'Experimente outra pesquisa ou limpe os filtros.' : 'Os processos associados ao seu acesso aparecerão aqui.'])
+    @include('WebSite.ClienteAppPage.partials.pagination', ['paginator' => $processos, 'label' => 'processos'])
+</section>
+@endsection
