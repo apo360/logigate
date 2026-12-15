@@ -72,7 +72,7 @@
                                     {{ $credentials['username'] ?? 'Não informado' }}
                                 </div>
 
-                                @if($activationUrl)<p class="pt-2">O importador define a sua própria senha através de um link temporário de uso único. Nenhuma senha é enviada na mensagem.</p>@endif
+                                @if($activationUrl)<p class="pt-2">{{ $usesOtp ? 'O importador valida o código recebido por WhatsApp e define a senha no portal. Copie ou envie por email o utilizador e o endereço de acesso. O código não é apresentado ao despachante.' : 'O importador define a sua própria senha através de um link temporário de uso único.' }} Nenhuma senha é enviada na mensagem.</p>@endif
 
                                 @if(!empty($credentials['message']))
                                     <div class="pt-2 text-green-700">
@@ -87,6 +87,7 @@
                     <p class="mt-3 text-sm text-gray-600" role="status" x-text="copyFeedback"></p>
                     @if($deliveryMessage)<p class="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900" role="status">{{ $deliveryMessage }}</p>@endif
                     @if($whatsappStatusMessage)<p @class(['mt-3 rounded-lg border p-3 text-sm', 'border-red-200 bg-red-50 text-red-900' => $deliveryFailed, 'border-blue-200 bg-blue-50 text-blue-900' => !$deliveryFailed]) role="{{ $deliveryFailed ? 'alert' : 'status' }}">{{ $whatsappStatusMessage }}</p>@endif
+                    @if($whatsappMessageId)<p class="mt-2 break-all text-xs text-gray-500">Referência do envio WhatsApp: {{ $whatsappMessageId }}</p>@endif
                     <div class="mt-4 space-y-1 text-xs text-gray-500">
                         <p>Email: {{ $customer?->Email ?: 'Não indicado na ficha do cliente' }}</p>
                         <p>WhatsApp: {{ $customer?->Telephone ?: 'Telefone não indicado' }}</p>

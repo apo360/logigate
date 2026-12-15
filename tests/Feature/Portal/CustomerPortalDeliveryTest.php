@@ -6,6 +6,7 @@ use App\Application\Customer\Actions\CriarCredenciaisClientePortalAction;
 use App\Application\Customer\Actions\RedefinirCredenciaisClientePortalAction;
 use App\Application\Customer\Services\CustomerPortalDeliveryService;
 use App\Application\Customer\Services\PortalAccessLinkService;
+use App\Application\Customer\Services\PortalAccessOtpService;
 use App\Application\Customer\Services\PortalWhatsAppService;
 use App\Jobs\SendPortalAccessWhatsApp;
 use App\Livewire\Customers\PortalCredenciaModal;
@@ -38,7 +39,8 @@ class CustomerPortalDeliveryTest extends TestCase
     {
         parent::setUp();
         config(['cache.default' => 'array', 'mail.default' => 'smtp', 'mail.mailers.smtp.transport' => 'smtp',
-            'portal-access.queue_connection' => 'database', 'portal-access.expire_minutes' => 60]);
+            'portal-access.queue_connection' => 'database', 'portal-access.expire_minutes' => 60,
+            'app.url' => 'https://portal.example.test', 'portal-access.public_url' => null]);
         Mail::fake();
         Queue::fake();
         Http::preventStrayRequests();
@@ -60,10 +62,15 @@ class CustomerPortalDeliveryTest extends TestCase
         return compact('user', 'empresa', 'customer', 'integration');
     }
 
-    private function createAccess(array $f): array
+    private function createAccess(array $f, bool $legacy = false): array
     {
         $dto = app(CriarCredenciaisClientePortalAction::class)->execute($f['customer']->id);
         $row = PortalAccessNotification::query()->findOrFail($dto->notificationId);
+        if ($legacy) {
+            $row->forceFill(['auth_method' => 'link', 'expires_at' => now()->addMinutes(60)->startOfSecond()]);
+            $row->token_hash = hash('sha256', app(PortalAccessLinkService::class)->token($row));
+            $row->save();
+        }
         $portal = ClientePortal::query()->findOrFail($row->cliente_portal_id);
 
         return [$dto, $row, $portal];
@@ -74,9 +81,236 @@ class CustomerPortalDeliveryTest extends TestCase
         (new SendPortalAccessWhatsApp($row->id, $row->attempt))->handle(app(PortalAccessLinkService::class), app(PortalWhatsAppService::class));
     }
 
+    public function test_modal_polls_accepted_message_then_shows_confirmed_delivery_or_failure_with_same_wamid(): void
+    {
+        $f = $this->fixture();
+        [, $row] = $this->createAccess($f);
+        $row->forceFill(['status' => 'accepted', 'accepted_at' => now(), 'provider_message_id' => 'wamid.fictional.delivery'])->save();
+        $component = Livewire::test(PortalCredenciaModal::class)->call('openModal', $f['customer']->id)
+            ->assertViewHas('pollDelivery', true)->assertSee('entrega ainda não confirmada')->assertSee('wamid.fictional.delivery');
+        $row->forceFill(['whatsapp_delivery_status' => 'delivered'])->save();
+        $component->call('refreshDelivery')->assertViewHas('pollDelivery', false)->assertSee('confirmou a entrega');
+        // Separate provider result fixture, without issuing another message POST.
+        $row->forceFill(['whatsapp_delivery_status' => 'failed'])->save();
+        $component->call('refreshDelivery')->assertViewHas('deliveryFailed', true)->assertSee('falha na entrega')->assertSee('wamid.fictional.delivery');
+        Http::assertNothingSent();
+    }
+
+    public function test_public_portal_url_can_use_https_without_changing_local_admin_url(): void
+    {
+        $f = $this->fixture();
+        [, $row] = $this->createAccess($f);
+        config(['app.url' => 'http://127.0.0.1:8000', 'portal-access.public_url' => 'https://demo.example.test']);
+        $url = app(PortalAccessLinkService::class)->url($row);
+        self::assertSame('https://demo.example.test/portal-cliente/Validar-Codigo', $url);
+        self::assertSame('http://127.0.0.1:8000', config('app.url'));
+        self::assertStringNotContainsString('#token=', $url);
+    }
+
     private function acceptMeta(): void
     {
         Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.fictional']]])]);
+    }
+
+    public function test_otp_verification_then_password_requires_same_session_and_consumes_both_once(): void
+    {
+        $f = $this->fixture();
+        [, $row, $portal] = $this->createAccess($f);
+        $otp = app(PortalAccessOtpService::class);
+        $code = $otp->code($row);
+        self::assertMatchesRegularExpression('/^[0-9]{8}$/', $code);
+        self::assertStringNotContainsString($code, serialize(new SendPortalAccessWhatsApp($row->id, 1)));
+        self::assertStringNotContainsString('otp_hash', $row->toJson());
+        self::assertFalse(app(PortalAccessLinkService::class)->consume($row->id, app(PortalAccessLinkService::class)->token($row), 'ImporterSafe123!'));
+        $this->get(route('cliente.portal.password.setup', $row->id))->assertStatus(410);
+        $this->post(route('cliente.portal.otp.password'), ['password' => 'ImporterSafe123!', 'password_confirmation' => 'ImporterSafe123!'])->assertStatus(410);
+        $this->get(route('cliente.portal.otp'))->assertOk()->assertSee('Validar código WhatsApp')->assertHeader('Cache-Control', 'no-store, private');
+        $this->post(route('cliente.portal.otp.verify'), ['username' => $portal->username, 'code' => $code])->assertRedirect(route('cliente.portal.otp'));
+        self::assertNotNull($row->fresh()->otp_verified_at);
+        self::assertNull($otp->verify($portal->username, $code));
+        $grant = session('portal_otp_setup');
+        $this->get(route('cliente.portal.otp'))->assertOk()->assertSee('Defina a sua senha')->assertDontSee($code)->assertDontSee($grant['token']);
+        $this->post(route('cliente.portal.otp.password'), ['password' => 'short', 'password_confirmation' => 'short'])
+            ->assertStatus(422)->assertDontSee('value="short"', false);
+        self::assertNull($row->fresh()->consumed_at);
+        $this->post(route('cliente.portal.otp.password'), ['password' => 'ImporterSafe123!', 'password_confirmation' => 'ImporterSafe123!'])
+            ->assertRedirect(route('cliente.portal.login'));
+        self::assertTrue(Hash::check('ImporterSafe123!', $portal->fresh()->password));
+        self::assertNotNull($row->fresh()->consumed_at);
+        self::assertNull($otp->granted($grant));
+        self::assertFalse($otp->consume($grant, 'AnotherSafe123!'));
+        self::assertFalse(session()->has('portal_otp_setup'));
+        foreach (['password', 'password_confirmation', 'code', 'token'] as $secret) {
+            self::assertFalse(session()->has('_old_input.'.$secret));
+        }
+        $this->post(route('cliente.portal.login.submit'), ['login' => $portal->username, 'password' => 'ImporterSafe123!'])
+            ->assertRedirect(route('cliente.portal.dashboard'));
+    }
+
+    public function test_wrong_codes_lock_after_five_attempts_without_changing_password(): void
+    {
+        $f = $this->fixture();
+        [, $row, $portal] = $this->createAccess($f);
+        $otp = app(PortalAccessOtpService::class);
+        $hash = $portal->getRawOriginal('password');
+        $correct = $otp->code($row);
+        $wrong = $correct === '00000000' ? '00000001' : '00000000';
+        for ($i = 0; $i < 5; $i++) {
+            self::assertNull($otp->verify($portal->username, $wrong));
+        }
+        self::assertSame(5, $row->fresh()->otp_failures);
+        self::assertNull($otp->verify($portal->username, $correct));
+        self::assertSame($hash, $portal->fresh()->getRawOriginal('password'));
+        self::assertNull($otp->verify('unknown-fictitious-importer', $correct));
+        $this->post(route('cliente.portal.otp.verify'), ['username' => $portal->username, 'code' => $correct])->assertStatus(422)->assertDontSee($correct);
+        Http::assertNothingSent();
+    }
+
+    public function test_expired_otp_and_expired_password_grant_are_rejected(): void
+    {
+        $f = $this->fixture();
+        [, $row, $portal] = $this->createAccess($f);
+        $otp = app(PortalAccessOtpService::class);
+        $code = $otp->code($row);
+        $this->travelTo($row->expires_at);
+        try {
+            self::assertNull($otp->verify($portal->username, $code));
+        } finally {
+            $this->travelBack();
+        }
+        $grant = $otp->verify($portal->username, $code);
+        self::assertNotNull($grant);
+        $this->travel(11)->minutes();
+        try {
+            self::assertNull($otp->granted($grant));
+            self::assertFalse($otp->consume($grant, 'ImporterSafe123!'));
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_code_and_grant_are_bound_to_portal_company_and_reset_version(): void
+    {
+        $a = $this->fixture();
+        [, $rowA, $portalA] = $this->createAccess($a);
+        $otp = app(PortalAccessOtpService::class);
+        $codeA = $otp->code($rowA);
+        $b = $this->fixture();
+        [, $rowB, $portalB] = $this->createAccess($b);
+        self::assertNull($otp->verify($portalB->username, $codeA));
+        $grantA = $otp->verify($portalA->username, $codeA);
+        self::assertNotNull($grantA);
+        self::assertNull($otp->granted(['id' => $rowB->id, 'token' => $grantA['token']]));
+        $this->signInTenant($a['user']);
+        app(RedefinirCredenciaisClientePortalAction::class)->execute($a['customer']->id);
+        self::assertNull($otp->granted($grantA));
+        self::assertNull($otp->verify($portalA->username, $codeA));
+        self::assertFalse($otp->consume($grantA, 'ImporterSafe123!'));
+    }
+
+    public function test_expired_accepted_otp_can_be_renewed_explicitly_without_reset_and_stale_jobs_skip(): void
+    {
+        $f = $this->fixture();
+        [$dto, $row, $portal] = $this->createAccess($f);
+        $otp = app(PortalAccessOtpService::class);
+        $old = $otp->code($row);
+        $hash = $portal->getRawOriginal('password');
+        $this->acceptMeta();
+        $this->runJob($row);
+        $this->travel(11)->minutes();
+        try {
+            Livewire::test(PortalCredenciaModal::class)->call('openModal', $f['customer']->id)->assertViewHas('canRetryWhatsapp', true)->call('sendWhatsapp');
+            $fresh = $row->fresh();
+            self::assertSame('queued', $fresh->status);
+            self::assertSame(2, $fresh->otp_generation);
+            self::assertSame(2, $fresh->attempt);
+            self::assertNull($fresh->provider_message_id);
+            self::assertNull($otp->verify($portal->username, $old));
+            self::assertSame($hash, $portal->fresh()->getRawOriginal('password'));
+            $this->runJob($row);
+            Http::assertSentCount(1);
+            $this->runJob($fresh);
+            Http::assertSentCount(2);
+            self::assertNotNull($otp->verify($portal->username, $otp->code($fresh)));
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_retry_of_definitive_failure_keeps_unexpired_code_without_exposing_it(): void
+    {
+        $f = $this->fixture();
+        [$dto, $row] = $this->createAccess($f);
+        $code = app(PortalAccessOtpService::class)->code($row);
+        $row->forceFill(['status' => 'failed', 'failure_code' => 'provider'])->save();
+        app(CustomerPortalDeliveryService::class)->sendWhatsapp($f['customer']->id, $dto->toArray(), $f['empresa']->id);
+        self::assertSame($code, app(PortalAccessOtpService::class)->code($row->fresh()));
+        Livewire::test(PortalCredenciaModal::class)->call('openModal', $f['customer']->id)->assertDontSee($code);
+        Mail::assertNothingSent();
+        Http::assertNothingSent();
+    }
+
+    public function test_otp_verification_route_is_rate_limited_and_does_not_flash_code(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->post(route('cliente.portal.otp.verify'), ['username' => 'fictional-unknown', 'code' => '87654321'])->assertStatus(422);
+        }
+        $this->post(route('cliente.portal.otp.verify'), ['username' => 'fictional-unknown', 'code' => '87654321'])->assertStatus(429);
+        self::assertFalse(session()->has('_old_input.code'));
+    }
+
+    public function test_verification_cancels_pending_retry_without_revoking_password_setup(): void
+    {
+        $f = $this->fixture();
+        [, $row, $portal] = $this->createAccess($f);
+        $otp = app(PortalAccessOtpService::class);
+        $grant = $otp->verify($portal->username, $otp->code($row));
+        self::assertNotNull($grant);
+        $this->runJob($row);
+        self::assertSame('cancelled', $row->fresh()->status);
+        self::assertNotNull($otp->granted($grant));
+        self::assertTrue($otp->consume($grant, 'ImporterSafe123!'));
+        Http::assertNothingSent();
+    }
+
+    public function test_locked_code_can_be_reissued_without_password_reset_and_active_grant_blocks_resend(): void
+    {
+        $f = $this->fixture();
+        [$dto, $row, $portal] = $this->createAccess($f);
+        $otp = app(PortalAccessOtpService::class);
+        $row->forceFill(['status' => 'accepted', 'otp_failures' => 5])->save();
+        $old = $otp->code($row);
+        app(CustomerPortalDeliveryService::class)->sendWhatsapp($f['customer']->id, $dto->toArray(), $f['empresa']->id);
+        $row->refresh();
+        self::assertSame(0, $row->otp_failures);
+        self::assertSame(2, $row->otp_generation);
+        self::assertNull($otp->verify($portal->username, $old));
+        $grant = $otp->verify($portal->username, $otp->code($row));
+        self::assertNotNull($grant);
+        // A verified code is consumed even if the password authorization is still active.
+        Livewire::test(PortalCredenciaModal::class)->call('openModal', $f['customer']->id)->assertViewHas('canRetryWhatsapp', false);
+        $this->expectExceptionMessage('já não está disponível');
+        app(CustomerPortalDeliveryService::class)->sendWhatsapp($f['customer']->id, $dto->toArray(), $f['empresa']->id);
+    }
+
+    public function test_expired_setup_authorization_can_renew_cancelled_send_without_resetting_password(): void
+    {
+        $f = $this->fixture();
+        [, $row, $portal] = $this->createAccess($f);
+        $otp = app(PortalAccessOtpService::class);
+        $grant = $otp->verify($portal->username, $otp->code($row));
+        $hash = $portal->getRawOriginal('password');
+        $this->runJob($row);
+        $this->travel(11)->minutes();
+        try {
+            Livewire::test(PortalCredenciaModal::class)->call('openModal', $f['customer']->id)->assertViewHas('canRetryWhatsapp', true)->call('sendWhatsapp');
+            self::assertSame('queued', $row->fresh()->status);
+            self::assertNull($row->fresh()->otp_verified_at);
+            self::assertNull($otp->granted($grant));
+            self::assertSame($hash, $portal->fresh()->getRawOriginal('password'));
+        } finally {
+            $this->travelBack();
+        }
     }
 
     public function test_generation_queues_after_commit_without_password_or_link_in_job(): void
@@ -94,7 +328,7 @@ class CustomerPortalDeliveryTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_message_contains_dispatcher_company_username_and_one_use_link(): void
+    public function test_message_contains_only_otp_in_body_and_copy_code_button(): void
     {
         $f = $this->fixture();
         [, $row, $portal] = $this->createAccess($f);
@@ -104,10 +338,10 @@ class CustomerPortalDeliveryTest extends TestCase
         self::assertSame('wamid.fictional', $row->fresh()->provider_message_id);
         Http::assertSent(fn ($request) => $request['to'] === '244900000000'
             && $request['template']['name'] === 'portal_secure_access'
-            && count($request['template']['components'][0]['parameters']) === 3
-            && $request['template']['components'][0]['parameters'][0]['text'] === $f['empresa']->Empresa
-            && $request['template']['components'][0]['parameters'][1]['text'] === $portal->username
-            && str_contains($request['template']['components'][0]['parameters'][2]['text'], '#token=')
+            && $request['template']['components'] === [
+                ['type' => 'body', 'parameters' => [['type' => 'text', 'text' => app(PortalAccessOtpService::class)->code($row)]]],
+                ['type' => 'button', 'sub_type' => 'url', 'index' => '0', 'parameters' => [['type' => 'text', 'text' => app(PortalAccessOtpService::class)->code($row)]]],
+            ]
             && ! str_contains($request->body(), $portal->getRawOriginal('password')));
         Mail::assertNothingSent();
     }
@@ -232,7 +466,7 @@ class CustomerPortalDeliveryTest extends TestCase
     public function test_link_sets_password_once_and_never_flashes_password_or_token(): void
     {
         $f = $this->fixture();
-        [, $row, $portal] = $this->createAccess($f);
+        [, $row, $portal] = $this->createAccess($f, true);
         $token = app(PortalAccessLinkService::class)->token($row);
         $this->get(route('cliente.portal.password.setup', $row->id))->assertOk()->assertDontSee($token)
             ->assertHeader('Referrer-Policy', 'no-referrer');
@@ -253,7 +487,7 @@ class CustomerPortalDeliveryTest extends TestCase
     public function test_expired_and_wrong_links_cannot_set_password(): void
     {
         $f = $this->fixture();
-        [, $row, $portal] = $this->createAccess($f);
+        [, $row, $portal] = $this->createAccess($f, true);
         $hash = $portal->getRawOriginal('password');
         $token = app(PortalAccessLinkService::class)->token($row);
         self::assertFalse(app(PortalAccessLinkService::class)->consume($row->id, str_repeat('a', 64), 'ImporterSafe123!'));
@@ -270,7 +504,7 @@ class CustomerPortalDeliveryTest extends TestCase
     public function test_password_validation_keeps_one_use_token_out_of_session(): void
     {
         $f = $this->fixture();
-        [, $row] = $this->createAccess($f);
+        [, $row] = $this->createAccess($f, true);
         $token = app(PortalAccessLinkService::class)->token($row);
         $this->post(route('cliente.portal.password.setup.submit', $row->id), ['token' => $token, 'password' => 'short'])
             ->assertStatus(422)->assertDontSee('value="short"', false);
@@ -311,7 +545,7 @@ class CustomerPortalDeliveryTest extends TestCase
         [$dto, $row] = $this->createAccess($f);
         $component = Livewire::test(PortalCredenciaModal::class)->call('openModal', $f['customer']->id)
             ->assertDontSee('Password temporária:')->assertSee('Definir senha:')->call('sendEmail')->assertSet('emailSent', true);
-        Mail::assertSent(ClientePortalCredentialsMail::class, fn ($mail) => str_contains($mail->activationUrl, '#token=')
+        Mail::assertSent(ClientePortalCredentialsMail::class, fn ($mail) => $mail->usesOtp && str_ends_with($mail->activationUrl, '/Validar-Codigo')
             && ! property_exists($mail, 'temporaryPassword'));
         $component->call('closeModal')->assertSet('credentials', null);
     }
@@ -341,7 +575,7 @@ class CustomerPortalDeliveryTest extends TestCase
     public function test_expired_failed_delivery_gets_new_link_without_resetting_password(): void
     {
         $f = $this->fixture();
-        [$dto, $row, $portal] = $this->createAccess($f);
+        [$dto, $row, $portal] = $this->createAccess($f, true);
         $oldToken = app(PortalAccessLinkService::class)->token($row);
         $hash = $portal->getRawOriginal('password');
         $this->travel(61)->minutes();
@@ -405,7 +639,7 @@ class CustomerPortalDeliveryTest extends TestCase
         $f = $this->fixture();
         [, $row] = $this->createAccess($f);
         config(['app.url' => 'https://portal.example.test']);
-        self::assertStringStartsWith('https://portal.example.test/portal-cliente/Definir-Senha/', app(PortalAccessLinkService::class)->url($row));
+        self::assertSame('https://portal.example.test/portal-cliente/Validar-Codigo', app(PortalAccessLinkService::class)->url($row));
         config(['app.url' => 'http://public.example.test']);
         $this->expectExceptionMessage('Configure APP_URL com HTTPS');
         app(PortalAccessLinkService::class)->url($row);

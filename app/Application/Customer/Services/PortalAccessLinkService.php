@@ -32,9 +32,11 @@ class PortalAccessLinkService
     public function url(PortalAccessNotification $notification): string
     {
         // Never derive the message destination from the HTTP Host header.
-        $base = rtrim((string) config('app.url'), '/');
+        $base = rtrim((string) (config('portal-access.public_url') ?: config('app.url')), '/');
         $parts = parse_url($base);
-        $path = route('cliente.portal.password.setup', ['notification' => $notification->id], absolute: false);
+        $path = $notification->auth_method === 'otp'
+            ? route('cliente.portal.otp', absolute: false)
+            : route('cliente.portal.password.setup', ['notification' => $notification->id], absolute: false);
         $basePath = rtrim($parts['path'] ?? '', '/');
         if ($basePath !== '' && str_starts_with($path, $basePath.'/')) {
             $path = substr($path, strlen($basePath));
@@ -48,7 +50,7 @@ class PortalAccessLinkService
         }
 
         // A fragment never reaches server access logs or Referer headers.
-        return $url.'#token='.$this->token($notification);
+        return $notification->auth_method === 'otp' ? $url : $url.'#token='.$this->token($notification);
     }
 
     public function portal(PortalAccessNotification $notification): ?ClientePortal
@@ -62,7 +64,7 @@ class PortalAccessLinkService
 
     public function valid(PortalAccessNotification $notification, string $token): bool
     {
-        return $notification->status !== 'superseded' && ! $notification->consumed_at && $notification->expires_at->isFuture()
+        return $notification->auth_method !== 'otp' && $notification->status !== 'superseded' && ! $notification->consumed_at && $notification->expires_at->isFuture()
             && preg_match('/^[a-f0-9]{64}$/', $token)
             && hash_equals($notification->token_hash, hash('sha256', $token)) && $this->portal($notification) !== null;
     }

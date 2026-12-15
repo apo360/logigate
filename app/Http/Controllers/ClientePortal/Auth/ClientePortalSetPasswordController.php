@@ -17,7 +17,7 @@ class ClientePortalSetPasswordController extends Controller
     public function show(string $notification): Response
     {
         $row = PortalAccessNotification::query()->find($notification);
-        $available = $row && ! $row->consumed_at && $row->status !== 'superseded' && $row->expires_at->isFuture();
+        $available = $row && $row->auth_method !== 'otp' && ! $row->consumed_at && $row->status !== 'superseded' && $row->expires_at->isFuture();
 
         return $this->page($notification, ! $available, status: $available ? 200 : 410);
     }

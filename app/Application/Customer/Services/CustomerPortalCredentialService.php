@@ -47,7 +47,7 @@ class CustomerPortalCredentialService
                 username: $username,
                 password: null,
                 created: true,
-                message: 'Credenciais criadas. O importador definirá a senha por um link seguro.',
+                message: 'Credenciais criadas. O importador receberá um código WhatsApp para validar o acesso e definir a senha.',
                 notificationId: $notification->id,
             );
         });
@@ -70,7 +70,7 @@ class CustomerPortalCredentialService
                 username: $portal?->username ?? $this->generateUsername($customer),
                 password: null,
                 created: false,
-                message: 'Credenciais redefinidas. O importador definirá a nova senha por um link seguro.',
+                message: 'Credenciais redefinidas. O importador receberá um novo código WhatsApp para definir a senha.',
                 notificationId: $notification->id,
             );
         });

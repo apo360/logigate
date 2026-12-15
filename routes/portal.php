@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClientePortal\Auth\ClientePortalLoginController;
 use App\Http\Controllers\ClientePortal\Auth\ClientePortalLogoutController;
+use App\Http\Controllers\ClientePortal\Auth\ClientePortalOtpController;
 use App\Http\Controllers\ClientePortal\Auth\ClientePortalResetPasswordController;
 use App\Http\Controllers\ClientePortal\Auth\ClientePortalSetPasswordController;
 use App\Http\Controllers\ClientePortal\ClientePortalDashboardController;
@@ -18,6 +19,9 @@ Route::prefix('portal-cliente')
         Route::post('/Acesso', [ClientePortalLoginController::class, 'store'])->name('login.submit');
         Route::get('/Recuperar-Senha', [ClientePortalResetPasswordController::class, 'show'])->name('password.reset');
         Route::post('/Recuperar-Senha', [ClientePortalResetPasswordController::class, 'store'])->name('password.reset.submit');
+        Route::get('/Validar-Codigo', [ClientePortalOtpController::class, 'show'])->middleware('throttle:20,1')->name('otp');
+        Route::post('/Validar-Codigo', [ClientePortalOtpController::class, 'verify'])->middleware('throttle:10,1')->name('otp.verify');
+        Route::post('/Definir-Senha-Codigo', [ClientePortalOtpController::class, 'store'])->middleware('throttle:10,1')->name('otp.password');
         Route::get('/Definir-Senha/{notification}', [ClientePortalSetPasswordController::class, 'show'])
             ->whereUuid('notification')->middleware('throttle:20,1')->name('password.setup');
         Route::post('/Definir-Senha/{notification}', [ClientePortalSetPasswordController::class, 'store'])

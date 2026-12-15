@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 class PortalAccessNotificationService
 {
-    public function __construct(private readonly PortalAccessLinkService $links) {}
+    public function __construct(private readonly PortalAccessLinkService $links, private readonly PortalAccessOtpService $otp) {}
 
     public function record(ClientePortal $portal, string $operation): PortalAccessNotification
     {
@@ -21,6 +21,7 @@ class PortalAccessNotificationService
             'expires_at' => now()->addMinutes(max(1, (int) config('portal-access.expire_minutes', 60)))->startOfSecond(),
             'recipient' => PortalWhatsAppService::phone($portal->customer?->Telephone), 'attempt' => 1,
         ]);
+        $this->otp->issue($notification);
         $notification->token_hash = hash('sha256', $this->links->token($notification));
         $notification->status = $notification->recipient ? 'queued' : 'missing_number';
         $notification->save();
@@ -35,22 +36,34 @@ class PortalAccessNotificationService
     public function retry(PortalAccessNotification $notification): PortalAccessNotification
     {
         return DB::transaction(function () use ($notification): PortalAccessNotification {
+            // Credential operations and verification lock the portal before its notification.
+            ClientePortal::query()->whereKey($notification->cliente_portal_id)->lockForUpdate()->first();
             $row = PortalAccessNotification::query()->whereKey($notification->id)->lockForUpdate()->firstOrFail();
             $portal = $this->links->portal($row);
-            if (! $portal || $row->consumed_at || $row->status === 'superseded') {
+            $grantExpired = $row->otp_verified_at && ! $row->setup_grant_expires_at?->isFuture();
+            if (! $portal || $row->consumed_at || ($row->otp_verified_at && ! $grantExpired) || $row->status === 'superseded') {
                 throw new \RuntimeException('Este link já não está disponível.');
             }
-            if (in_array($row->status, ['queued', 'sending', 'accepted', 'unknown'], true)) {
+            $renewOtp = $row->auth_method === 'otp' && ($grantExpired || ! $row->expires_at->isFuture() || $row->otp_failures >= PortalAccessOtpService::MAX_FAILURES);
+            if (in_array($row->status, ['queued', 'sending', 'unknown'], true)
+                || ($row->status === 'accepted' && ! $renewOtp && $row->whatsapp_delivery_status !== 'failed')) {
                 return $row;
             }
             $row->recipient = PortalWhatsAppService::phone($portal->customer?->Telephone);
             $row->status = $row->recipient ? 'queued' : 'missing_number';
             $row->failure_code = null;
             $row->attempt++;
-            if ($row->expires_at->isPast()) {
+            if ($renewOtp) {
+                $this->otp->issue($row);
+            } elseif ($row->expires_at->isPast()) {
                 $row->expires_at = now()->addMinutes(max(1, (int) config('portal-access.expire_minutes', 60)))->startOfSecond();
                 $row->token_hash = hash('sha256', $this->links->token($row));
             }
+            $row->provider_message_id = null;
+            $row->accepted_at = null;
+            $row->whatsapp_delivery_status = null;
+            $row->whatsapp_status_timestamp = null;
+            $row->whatsapp_failure_code = null;
             $row->save();
             if ($row->status === 'queued') {
                 DB::afterCommit(fn () => $this->enqueue($row->id, $row->attempt));

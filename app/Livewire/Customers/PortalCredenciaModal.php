@@ -7,6 +7,7 @@ use App\Application\Customer\Actions\RedefinirCredenciaisClientePortalAction;
 use App\Application\Customer\Queries\BuscarCustomerQuery;
 use App\Application\Customer\Services\CustomerPortalDeliveryService;
 use App\Application\Customer\Services\PortalAccessLinkService;
+use App\Application\Customer\Services\PortalAccessOtpService;
 use App\Application\Customer\Services\PortalWhatsAppService;
 use App\Models\Customer;
 use App\Support\TenantContext;
@@ -101,7 +102,7 @@ class PortalCredenciaModal extends Component
         try {
             $delivery->sendEmail($this->customerId, $this->credentials, $this->credentialsEmpresaId);
             $this->emailSent = true;
-            $this->feedback('success', 'Email com o link seguro aceite pelo servidor. O estado WhatsApp é apresentado separadamente.');
+            $this->feedback('success', 'Email com as instruções de acesso aceite pelo servidor. O código é enviado separadamente por WhatsApp.');
         } catch (\Throwable) {
             $this->feedback('error', 'Não foi possível enviar o email. Verifique o endereço, o transporte e a validade do link.');
         }
@@ -176,13 +177,22 @@ class PortalCredenciaModal extends Component
         $hasCredentials = filled($this->credentials['username'] ?? null) && $activationUrl !== null;
         $emailAvailable = filter_var(trim((string) $this->customer?->Email), FILTER_VALIDATE_EMAIL) !== false;
         $phoneAvailable = PortalWhatsAppService::phone($this->customer?->Telephone) !== null;
-        $credentialsText = $hasCredentials ? "Portal do Cliente LogiGate\nUtilizador: ".$this->credentials['username']."\nDefinir senha: ".$activationUrl : '';
+        $usesOtp = $row?->auth_method === 'otp';
+        $credentialsText = $hasCredentials ? "Portal do Cliente LogiGate\nUtilizador: ".$this->credentials['username']."\nDefinir senha: ".$activationUrl.($usesOtp ? "\nValide o código recebido por WhatsApp para definir a senha." : '') : '';
         $whatsappStatusMessage = $row?->message();
-        $canRetryWhatsapp = $row && ! $row->consumed_at && in_array($row->status, ['failed', 'missing_number'], true);
-        $pollDelivery = $row && in_array($row->status, ['queued', 'sending'], true);
-        $deliveryFailed = $row && in_array($row->status, ['failed', 'missing_number', 'unknown'], true);
+        $whatsappMessageId = $row?->provider_message_id;
+        $renewOtp = $usesOtp && (! $row->expires_at->isFuture() || $row->otp_failures >= PortalAccessOtpService::MAX_FAILURES
+            || ($row->otp_verified_at && ! $row->setup_grant_expires_at?->isFuture()));
+        $canRetryWhatsapp = $row && ! $row->consumed_at && (! $row->otp_verified_at || ! $row->setup_grant_expires_at?->isFuture())
+            && (in_array($row->status, ['failed', 'missing_number'], true)
+                || ($row->status === 'accepted' && ($renewOtp || $row->whatsapp_delivery_status === 'failed'))
+                || ($row->status === 'cancelled' && $renewOtp));
+        $pollDelivery = $row && (in_array($row->status, ['queued', 'sending'], true)
+            || ($row->status === 'accepted' && ! in_array($row->whatsapp_delivery_status, ['failed', 'delivered', 'read'], true)
+                && $row->accepted_at?->isAfter(now()->subMinutes(10))));
+        $deliveryFailed = $row && (in_array($row->status, ['failed', 'missing_number', 'unknown'], true) || $row->whatsapp_delivery_status === 'failed');
 
         return view('livewire.customers.portal-credencia-modal', compact('hasCredentials', 'emailAvailable', 'phoneAvailable', 'credentialsText',
-            'activationUrl', 'whatsappStatusMessage', 'canRetryWhatsapp', 'pollDelivery', 'deliveryFailed'));
+            'activationUrl', 'whatsappStatusMessage', 'whatsappMessageId', 'canRetryWhatsapp', 'pollDelivery', 'deliveryFailed', 'usesOtp'));
     }
 }

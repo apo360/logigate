@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Application\Customer\Exceptions\PortalWhatsAppException;
 use App\Application\Customer\Services\PortalAccessLinkService;
+use App\Application\Customer\Services\PortalAccessOtpService;
 use App\Application\Customer\Services\PortalWhatsAppService;
 use App\Models\PortalAccessNotification;
 use Illuminate\Bus\Queueable;
@@ -38,27 +39,36 @@ class SendPortalAccessWhatsApp implements ShouldQueue
             return;
         }
         $portal = $links->portal($row);
-        if (! $portal || $row->consumed_at) {
+        if (! $portal) {
             $this->finish('superseded');
 
             return;
         }
-        if ($row->expires_at->isPast()) {
+        if ($row->consumed_at || $row->otp_verified_at) {
+            // A retry can still be queued when the recipient verifies the previous code.
+            // Cancel that send without revoking the password-setup authorization.
+            $this->finish('cancelled');
+
+            return;
+        }
+        if (! $row->expires_at->isFuture() || $row->otp_failures >= PortalAccessOtpService::MAX_FAILURES) {
             $this->finish('failed', 'expired');
 
             return;
         }
-        try {
-            $url = $links->url($row);
-        } catch (\Throwable) {
-            $this->finish('failed', 'insecure_url');
+        if ($row->auth_method !== 'otp') {
+            try {
+                $url = $links->url($row);
+            } catch (\Throwable) {
+                $this->finish('failed', 'insecure_url');
 
-            return;
+                return;
+            }
         }
         try {
-            $messageId = $whatsapp->send($row->empresa_id, (string) $row->recipient, 'access_link', [
-                (string) $portal->empresas?->Empresa, $portal->username, $url,
-            ]);
+            $messageId = $row->auth_method === 'otp'
+                ? $whatsapp->send($row->empresa_id, (string) $row->recipient, 'access_otp', [app(PortalAccessOtpService::class)->code($row)])
+                : $whatsapp->send($row->empresa_id, (string) $row->recipient, 'access_link', [(string) $portal->empresas?->Empresa, $portal->username, $url]);
             PortalAccessNotification::query()->whereKey($row->id)->where('attempt', $this->attempt)->where('status', 'sending')
                 ->update(['status' => 'accepted', 'provider_message_id' => $messageId, 'accepted_at' => now(), 'failure_code' => null]);
         } catch (PortalWhatsAppException $exception) {

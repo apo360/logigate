@@ -26,7 +26,8 @@ class CustomerPortalDeliveryService
 
     public function link(PortalAccessNotification $notification): ?string
     {
-        if ($notification->consumed_at || $notification->expires_at->isPast() || ! $this->links->portal($notification)) {
+        if ($notification->consumed_at || $notification->status === 'superseded'
+            || ($notification->auth_method !== 'otp' && ! $notification->expires_at->isFuture()) || ! $this->links->portal($notification)) {
             return null;
         }
         try {
@@ -57,7 +58,7 @@ class CustomerPortalDeliveryService
             throw new \RuntimeException('O importador não tem um email válido.');
         }
         $key = 'portal-link-email:'.hash('sha256', $row->id.'|'.$row->expires_at->getTimestamp().'|'.$email);
-        Cache::lock($key.':lock', 90)->block(2, function () use ($key, $portal, $email, $url): void {
+        Cache::lock($key.':lock', 90)->block(2, function () use ($key, $portal, $email, $url, $row): void {
             if (Cache::has($key)) {
                 return;
             }
@@ -66,7 +67,7 @@ class CustomerPortalDeliveryService
             }
             try {
                 $sent = Mail::to($email)->send(new ClientePortalCredentialsMail(
-                    (string) $portal->empresas?->Empresa, $portal->username, $url,
+                    (string) $portal->empresas?->Empresa, $portal->username, $url, $row->auth_method === 'otp',
                 ));
                 if ($sent === null && ! Mail::isFake()) {
                     throw new \RuntimeException('Envio não confirmado.');

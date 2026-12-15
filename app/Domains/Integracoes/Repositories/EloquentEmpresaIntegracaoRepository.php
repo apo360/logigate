@@ -67,7 +67,9 @@ class EloquentEmpresaIntegracaoRepository implements EmpresaIntegracaoRepository
         $integration->fill($attributes);
 
         if ($credentials !== []) {
-            $integration->setCredentials($credentials);
+            // Empty masked fields in the form preserve the credentials already held by this company.
+            $provided = array_filter($credentials, fn ($value) => $value !== null && $value !== '');
+            $integration->setCredentials(array_replace($integration->credentials(), $provided));
         }
 
         $integration->save();

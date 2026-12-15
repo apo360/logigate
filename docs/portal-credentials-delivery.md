@@ -5,19 +5,28 @@
 A geração e a redefinição existentes continuam a gravar a credencial. Na mesma
 transacção, `CustomerPortalCredentialService` regista uma notificação; o envio só
 é colocado em fila **depois do commit**. O DTO deixa de devolver a senha temporária.
-O utilizador define a senha através de um link de uso único, válido por 60 minutos.
+As novas operações usam OTP: um código WhatsApp de oito dígitos, válido por 10
+minutos e bloqueado após cinco tentativas erradas. O importador abre
+`/portal-cliente/Validar-Codigo`, indica o utilizador e o código e, depois da
+validação, tem 10 minutos na mesma sessão para definir a senha. O código é
+consumido na validação; a autorização para definir a senha também só pode ser
+consumida uma vez. Links emitidos antes da migração conservam o comportamento
+anterior até expirarem; o endpoint antigo recusa notificações OTP.
 
 O estado persiste em `portal_access_notifications` e aparece no modal existente,
 inclusive depois de fechar e voltar a abrir. Falhas na fila, no telefone ou na Meta
 não desfazem uma operação já gravada. O botão WhatsApp repete apenas um envio
 falhado e conserva as credenciais; actualiza o telefone a partir da ficha actual.
-Se esse envio já expirou, o botão renova apenas o link. A nova senha não é gerada
-nem enviada ao repetir a comunicação.
+Se um código aceite expirou ou ficou bloqueado, o botão permite emitir outro,
+invalidando o anterior sem alterar a senha. Uma falha definitiva pode repetir o
+mesmo código enquanto válido. Jobs antigos ou duplicados não repetem o envio.
+Resultados incertos continuam bloqueados para repetição.
 
 ## Configuração
 
-1. Aplicar apenas a nova migration:
-   `php artisan migrate --path=database/migrations/2026_12_02_100000_create_portal_access_notifications_table.php`.
+1. Numa instalação que já tem o fluxo de links e webhook, aplicar a migração aditiva:
+   `php artisan migrate --path=database/migrations/2026_12_12_100000_add_otp_to_portal_access_notifications.php`.
+   As migrações anteriores de notificações e estados WhatsApp são pré-requisitos.
 2. Garantir uma fila assíncrona e as suas tabelas/backend. Por omissão usa a conexão
    `database` e a fila `portal-notifications`, independentemente de `QUEUE_CONNECTION`.
    `PORTAL_ACCESS_QUEUE_CONNECTION` e `PORTAL_ACCESS_QUEUE` permitem ajustar estes
@@ -30,36 +39,39 @@ nem enviada ao repetir a comunicação.
    na ficha do importador; números angolanos de 9 dígitos recebem o prefixo 244.
 5. Na integração Meta WhatsApp **da empresa do despachante**, activar e configurar
    access token, Phone number ID, versão Graph API, idioma exacto e o campo
-   `portal_access_template`. O modelo anterior de quatro parâmetros com senha
-   não é utilizado neste fluxo.
+   `portal_access_template`. Seleccionar o modelo OTP aprovado (por exemplo
+   `portal_verification_code_v2`, depois de criado e aprovado) e clicar em
+   **Validar modelo do portal**. Não seleccionar modelos antigos de link.
 
-Modelo de texto proposto, com três variáveis posicionais no corpo, sem cabeçalho
-ou botões que exijam parâmetros adicionais:
+Modelo: categoria `AUTHENTICATION`, BODY predefinido com recomendação de segurança
+e botão `OTP / COPY_CODE`. No envio, o mesmo código é passado em BODY e no botão
+`url` de índice `0`. Não enviar empresa, utilizador, links ou senhas neste modelo.
+Referência oficial: https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/authentication-templates/copy-code-button-authentication-templates
 
-> A empresa {{1}} disponibilizou o seu acesso ao LogiGate Aduaneiro.
-> Utilizador: {{2}}. Defina a sua senha através deste link seguro: {{3}}.
-> O link é temporário e só pode ser utilizado uma vez. Não partilhe esta mensagem.
-
-Este modelo tem de estar aprovado na conta Meta e no idioma configurado.
-Referência oficial: https://www.postman.com/meta/whatsapp-business-platform/request/o65u5m5/send-message-template-text
-
-`PORTAL_ACCESS_EXPIRE_MINUTES` ajusta a validade do link. O email manual e o botão
-Copiar existentes também passam a usar o link seguro, sem senha. O envio WhatsApp
-é automático após a operação; não depende de clicar em Email.
+`PORTAL_ACCESS_OTP_EXPIRE_MINUTES` ajusta a validade do código (1–90 minutos,
+omissão 10). O modelo criado não anuncia uma duração fixa. Email e Copiar fornecem
+o utilizador, a página de validação e instruções, sem código nem senha. O endereço
+da página não é uma credencial e não contém token. O envio WhatsApp continua
+automático após a operação; não depende de clicar em Email. O formulário de login
+também tem uma ligação **Validar código e definir senha**.
 
 ## Segredos, repetição e limites
 
 - O job contém apenas UUID da notificação e número da tentativa. Não serializa
   senha, token, link, telefone nem credenciais Meta.
-- A base guarda apenas o hash do token. O worker deriva o token com HMAC da chave
-  da aplicação; a rotação dessa chave invalida links antigos. O token viaja no
-  fragmento do URL, que não chega aos access logs nem ao Referer. A página remove
-  o fragmento do endereço e envia o token apenas no POST protegido por CSRF.
-- Senha e token não são colocados em flash de sessão. As respostas do formulário
+- O worker deriva o código com HMAC da chave da aplicação, UUID, empresa,
+  versão da credencial, geração e expiração. A base guarda um HMAC de verificação;
+  não guarda o código em claro. Rodar APP_KEY invalida códigos e links antigos.
+- A validação consome o OTP sob lock e cria uma autorização aleatória de 256 bits:
+  apenas o hash fica na notificação; a autorização fica na sessão protegida do
+  navegador e expira em 10 minutos. Não é emitida em URL, HTML, email ou fila.
+- Senha, token e código não são colocados em flash de sessão. As respostas do formulário
   usam `no-store` e `no-referrer`. Não registar corpos de pedidos deste formulário
   ou do cliente HTTP da Meta em ferramentas externas de observabilidade.
-- A redefinição invalida links anteriores. O consumo usa locks e uma transacção;
-  duas submissões concorrentes não podem consumir o mesmo token.
+- A redefinição invalida códigos, links e autorizações anteriores. A validação
+  e o consumo usam locks na mesma ordem das operações de credenciais. Cinco
+  falhas bloqueiam o código mesmo que o atacante mude de IP; há também throttle
+  HTTP e CSRF. As mensagens de erro não confirmam a existência do utilizador.
 - A reclamação do envio usa lock e contador de tentativa. Jobs duplicados ou
   antigos não enviam novamente. O POST Meta não tem retry automático.
 - Uma resposta com ID é **aceitação**, não confirmação de entrega ao telemóvel.
@@ -80,6 +92,10 @@ com dados do utilizador.
 
 
 ## Ficheiros desta alteração
+
+Adaptação OTP de 12/12/2026: `PortalAccessOtpService`, `ClientePortalOtpController`,
+`otp_setup.blade.php`, migração `2026_12_12_100000_add_otp_to_portal_access_notifications.php`,
+além dos serviços de comunicação, job, modelos, rotas, configuração e vistas abaixo.
 
 - [app/Application/Customer/DTOs/CredenciaisClientePortalDTO.php](../app/Application/Customer/DTOs/CredenciaisClientePortalDTO.php)
 - [app/Application/Customer/Exceptions/PortalWhatsAppException.php](../app/Application/Customer/Exceptions/PortalWhatsAppException.php)
@@ -109,6 +125,17 @@ com dados do utilizador.
 
 
 ## Resultado da validação local
+
+Actualização OTP de 12/12/2026: 80 testes, 450 verificações aprovadas nas suites
+Portal, WhatsAppWebhookTest e WhatsAppReviewTest. API, email e fila simulados,
+destinatários fictícios e transacções revertidas. A migração aditiva foi aplicada
+apenas na base local `logigate_testing`. Pint aprovado. A página local de OTP
+devolveu HTTP 200, `Cache-Control: no-store, private` e `Referrer-Policy: no-referrer`.
+Nenhuma mensagem ou modelo real criado
+nesta adaptação. Pendente: aprovação e selecção do modelo AUTHENTICATION da empresa,
+worker com o novo código e URL HTTPS pública para utilização no telemóvel.
+
+O registo abaixo descreve a validação anterior do fluxo de links:
 
 - PHPUnit, suite tests/Feature/Portal: 36 testes, 194 verificações, todos aprovados.
 - Laravel Pint nos ficheiros PHP alterados: aprovado.

@@ -4,5 +4,6 @@
 <p>A empresa {{ $companyName }} disponibilizou o seu acesso ao portal.</p>
 <div style="padding:20px;background:#f0f5fa;border-radius:8px"><p><strong>Utilizador:</strong> {{ $username }}</p></div>
 <p><a href="{{ $activationUrl }}" style="color:#155b91;font-weight:bold">Definir a minha senha</a></p>
-<p>O link é temporário e só pode ser utilizado uma vez. Não partilhe esta mensagem. Se não reconhece este envio, contacte a empresa que acompanha a sua operação.</p><p>LogiGate · Portal do Cliente</p>
+@if($usesOtp)<p>Na página, indique o seu utilizador e o código de oito dígitos enviado separadamente por WhatsApp. Depois de validar o código, defina a sua senha. O código é temporário e só pode ser validado uma vez.</p>@else<p>O link é temporário e só pode ser utilizado uma vez.</p>@endif
+<p>Não partilhe esta mensagem. Se não reconhece este envio, contacte a empresa que acompanha a sua operação.</p><p>LogiGate · Portal do Cliente</p>
 </body></html>

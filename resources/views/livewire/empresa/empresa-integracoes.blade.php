@@ -13,6 +13,10 @@
         </p>
     </section>
 
+    @if($schemaReady)
+        <livewire:empresa.whats-app-review :key="'whatsapp-review-'.$empresa->id" />
+    @endif
+
     @unless($schemaReady)
         <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             A tabela <strong>empresa_integracoes</strong> ainda não existe. Execute a migration aprovada antes de activar configurações.
@@ -225,7 +229,7 @@
                     </div>
                     @if($selectedProvedor === 'meta_whatsapp')
                         <div><label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Versão Graph API</label><input wire:model.defer="form.config.graph_version" placeholder="v27.0" class="mt-1 w-full rounded-md border-gray-300 dark:bg-gray-950 dark:text-white">@error('form.config.graph_version')<p class="text-sm text-red-600">{{ $message }}</p>@enderror</div>
-                        <div><label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Modelo de link seguro do portal</label><input wire:model.defer="form.config.portal_access_template" placeholder="portal_acesso_seguro" class="mt-1 w-full rounded-md border-gray-300 dark:bg-gray-950 dark:text-white"><p class="mt-1 text-xs text-gray-500">Parâmetros posicionais do corpo: empresa do despachante, utilizador e link seguro para definir a senha. Não inclua senhas no modelo.</p>@error('form.config.portal_access_template')<p class="text-sm text-red-600">{{ $message }}</p>@enderror</div>
+                        <div><label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Modelo OTP de acesso ao portal</label><input wire:model.defer="form.config.portal_access_template" placeholder="portal_verification_code_v2" class="mt-1 w-full rounded-md border-gray-300 dark:bg-gray-950 dark:text-white"><p class="mt-1 text-xs text-gray-500">Modelo AUTHENTICATION aprovado no idioma seleccionado, com um código no corpo e botão Copiar código. Valide o modelo antes de gerar acessos. Não inclua senhas nem links.</p>@error('form.config.portal_access_template')<p class="text-sm text-red-600">{{ $message }}</p>@enderror</div>
                         <div class="md:col-span-2"><label class="block text-sm font-medium text-gray-700 dark:text-gray-200">Modelo de notificação após email</label><input wire:model.defer="form.config.portal_email_notice_template" placeholder="portal_email_enviado" class="mt-1 w-full rounded-md border-gray-300 dark:bg-gray-950 dark:text-white"><p class="mt-1 text-xs text-gray-500">Parâmetros do corpo: cliente, email destinatário e URL do portal. Utilize modelos aprovados pela Meta, com variáveis posicionais, no idioma configurado (ex.: pt_PT).</p>@error('form.config.portal_email_notice_template')<p class="text-sm text-red-600">{{ $message }}</p>@enderror</div>
                     @endif
                 @else
