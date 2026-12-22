@@ -27,12 +27,14 @@ final readonly class PaymentViewData
         public float $vatRate = 0,
         public bool $activationPending = false,
         public ?string $startsAt = null,
+        public string $provider = 'appypay',
     ) {}
 
     public function toArray(): array
     {
         return [
             'payment_id' => $this->paymentId,
+            'provider' => $this->provider,
             'method' => $this->method->value,
             'status' => $this->status->value,
             'amount' => $this->amount,

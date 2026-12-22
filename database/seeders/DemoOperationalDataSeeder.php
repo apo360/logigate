@@ -29,7 +29,7 @@ class DemoOperationalDataSeeder extends Seeder
             $this->ensureServices($empresaId);
             $this->ensureActiveSubscription($empresaId, $userId);
             $pautaIds = $this->ensurePauta();
-            $this->ensurePermission($userId);
+            \App\Support\CompanyRbac::within($empresaId, fn () => $this->ensurePermission($userId));
 
             $customerIds = $this->ensureCustomers($empresaId, $userId);
             $exportadorIds = $this->ensureExportadores($empresaId, $userId);
@@ -258,6 +258,7 @@ class DemoOperationalDataSeeder extends Seeder
             $role = Role::firstOrCreate([
                 'name' => 'customer-manager',
                 'guard_name' => $guard,
+                'empresa_id' => getPermissionsTeamId(),
             ]);
 
             $role->syncPermissions($permissions);

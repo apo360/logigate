@@ -5,9 +5,11 @@ namespace App\Livewire;
 use App\Application\Billing\DTOs\StartCheckoutData;
 use App\Application\Billing\UseCases\BuildPaymentViewData;
 use App\Application\Billing\UseCases\StartCheckout;
+use App\Application\Honga\CobrarPlanoPelaCentral;
 use App\Domains\Billing\Enums\BillingCycle;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Enums\PaymentStatus;
+use App\Infrastructure\Honga\HongaRequestException;
 use App\Livewire\Concerns\RequiresActiveEmpresa;
 use App\Models\PagamentoOnline;
 use App\Models\Subscricao;
@@ -134,6 +136,16 @@ class CheckoutPayment extends Component
             return;
         }
 
+        if ($payment->honga_factura_id && $payment->status !== 'paid') {
+            try {
+                app(CobrarPlanoPelaCentral::class)->reconcile($payment);
+                $payment->refresh()->load('subscription.plano');
+            } catch (\Throwable $error) {
+                $this->error = $error instanceof HongaRequestException ? $error->getMessage() : 'Não foi possível confirmar o pagamento. Voltaremos a tentar.';
+
+                return;
+            }
+        }
         $this->applyPaymentView(app(BuildPaymentViewData::class)->fromSubscription($payment->subscription, $payment));
     }
 
@@ -175,7 +187,7 @@ class CheckoutPayment extends Component
                 'error' => $exception->getMessage(),
             ]);
 
-            $this->error = $exception instanceof \InvalidArgumentException
+            $this->error = $exception instanceof \InvalidArgumentException || $exception instanceof HongaRequestException
                 ? $exception->getMessage()
                 : 'Erro ao processar pagamento. Tente novamente.';
         } finally {
@@ -227,6 +239,10 @@ class CheckoutPayment extends Component
         $this->paymentStatus = $this->paymentView['status'];
         $this->merchantTransactionId = $this->paymentView['merchant_transaction_id'];
         $this->error = $this->paymentView['error'];
+
+        if ($this->paymentView['phone'] ?? null) {
+            $this->phone = $this->paymentView['phone'];
+        }
 
         if (($this->paymentView['phone'] ?? null) && str_starts_with($this->paymentView['phone'], '244')) {
             $this->phone = substr($this->paymentView['phone'], 3);

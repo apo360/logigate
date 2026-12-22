@@ -53,6 +53,7 @@ final class BuildPaymentViewData
             $rate,
             $payment?->status === 'paid' && $subscription->activated_at === null,
             $subscription->data_inicio?->toIso8601String(),
+            $payment?->provider ?? 'appypay',
         );
     }
 }

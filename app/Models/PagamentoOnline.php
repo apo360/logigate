@@ -28,6 +28,8 @@ class PagamentoOnline extends Model
         'paid_at',
         'failed_at',
         'idempotency_key',
+        'honga_factura_id',
+        'provider',
     ];
 
     protected $casts = [
@@ -47,15 +49,20 @@ class PagamentoOnline extends Model
      * Status constants
      */
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_PROCESSING = 'processing';
+
     public const STATUS_PAID = 'paid';
+
     public const STATUS_FAILED = 'failed';
+
     public const STATUS_EXPIRED = 'expired';
 
     /**
      * Payment method constants
      */
     public const METHOD_GPO = 'GPO';
+
     public const METHOD_REF = 'REF';
 
     public function empresa()

@@ -42,7 +42,7 @@ final class HandleAppyPayWebhook
                 if ($event->payload === null) {
                     $event->update(['payload' => $payload, 'processed_at' => null, 'received_at' => now(), 'status' => 'received']);
                 }
-                $paymentQuery = PagamentoOnline::query()
+                $paymentQuery = PagamentoOnline::query()->where('provider', 'appypay')->whereNull('honga_factura_id')
                     ->when($merchantId, fn ($q) => $q->where('merchant_transaction_id', $merchantId))
                     ->when(! $merchantId, fn ($q) => $q->where('gateway_id', $gatewayId));
                 $empresaId = (clone $paymentQuery)->value('empresa_id');

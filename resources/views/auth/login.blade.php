@@ -76,6 +76,11 @@
 
                 <x-validation-errors class="mb-5 rounded border border-red-200 bg-red-50 p-4 text-sm text-red-800" />
 
+                @if (config('honga.url') && config('honga.client_id'))
+                    <a href="{{ route('honga.redirect') }}" class="btn-primary focus-ring mb-5 block w-full text-center">Entrar com a Honga Yetu</a>
+                @endif
+
+                @if (config('honga.local_login'))
                 <form method="POST" action="{{ route('login') }}" class="space-y-5">
                     @csrf
 
@@ -119,6 +124,7 @@
                         Entrar
                     </button>
                 </form>
+                @endif
 
                 <div class="mt-8 border-t border-gray-200 pt-6">
                     <p class="text-sm font-bold text-gray-900">Outros acessos</p>

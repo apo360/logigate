@@ -147,7 +147,7 @@
                                             <input wire:model.live.debounce.300ms="form.linhas.{{ $index }}.desconto" type="number" step="0.01" min="0" class="w-28 rounded-md border-gray-300 text-right text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white">
                                             @error("form.linhas.$index.desconto") <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                                         </td>
-                                        <td class="px-3 py-3 text-right text-slate-500">0%</td>
+                                        <td class="px-3 py-3 text-right text-slate-500">{{ number_format((float) ($line['taxa'] ?? 0), 2, ',', '.') }}%</td>
                                         <td class="px-3 py-3 text-right">
                                             <input wire:model.live.debounce.300ms="form.linhas.{{ $index }}.preco" type="number" step="0.01" min="0" class="w-32 rounded-md border-gray-300 text-right text-sm dark:border-gray-700 dark:bg-gray-950 dark:text-white">
                                             @error("form.linhas.$index.preco") <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror

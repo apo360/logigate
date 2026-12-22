@@ -192,6 +192,8 @@
         </section>
     </div>
 
+    <x-validation-errors class="m-4 text-red-700" />
+    @if(session('status'))<p role="status" class="m-4 rounded bg-green-50 p-4 text-green-900">{{ session('status') }}</p>@endif
     @if($detalheFactura)
         <div class="fixed inset-0 z-50 flex items-end bg-slate-950/50 p-0 sm:items-center sm:justify-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="detalhe-factura-title">
             <div class="w-full max-w-lg rounded-t-lg bg-white shadow-xl dark:bg-slate-900 sm:rounded-lg">
@@ -207,6 +209,22 @@
                     <div><dt class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Total</dt><dd class="mt-1 font-medium text-slate-900 dark:text-slate-100">{{ number_format((float) $detalheFactura->gross_total, 2, ',', '.') }} {{ $detalheFactura->currency }}</dd></div>
                     <div><dt class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Referência local</dt><dd class="mt-1 font-medium text-slate-900 dark:text-slate-100">{{ $detalheFactura->local_reference ?? 'N/D' }}</dd></div>
                 </dl>
+                @if($detalheFactura->external_invoice_id)
+                <div class="space-y-4 border-t border-slate-200 p-5">
+                    @if(\App\Support\BusinessAuthorization::allows(auth()->user(), 'invoices.view'))
+                    <a href="{{ route('integracoes.facturacao-hongayetu.pdf', $detalheFactura->id) }}" target="_blank" rel="noopener" class="inline-block rounded bg-blue-700 px-4 py-2 text-white">Abrir PDF</a>
+                    <a href="{{ route('integracoes.facturacao-hongayetu.pdf', ['invoice' => $detalheFactura->id, 'download' => 1]) }}" class="inline-block rounded border border-blue-600 px-4 py-2 text-blue-700">Descarregar PDF</a>
+                    @endif
+                    @if($detalheFactura->status === 'issued' && \App\Support\BusinessAuthorization::allows(auth()->user(), 'invoices.update'))
+                    <form method="post" action="{{ route('integracoes.facturacao-hongayetu.anular', $detalheFactura->id) }}" class="space-y-3">@csrf
+                        <label class="block">Tipo de anulação<select name="tipo" required class="block w-full rounded border-gray-300 text-gray-900"><option value="RETIFICAÇÃO">Rectificação</option><option value="DEVOLUÇÃO">Devolução</option></select></label>
+                        <label class="block">Motivo da anulação<textarea name="texto" required maxlength="1000" class="block w-full rounded border-gray-300 text-gray-900">{{ old('texto') }}</textarea></label>
+                        <p class="text-sm">A anulação será registada no Logigate, com os documentos de correcção aplicáveis.</p>
+                        <button class="rounded bg-red-700 px-4 py-2 text-white">Anular factura</button>
+                    </form>
+                    @endif
+                </div>
+                @endif
                 @if($detalheFactura->last_error)
                     <div class="mx-5 mb-5 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{{ $detalheFactura->last_error }}</div>
                 @endif

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f9c8af3f7fc2a7c6d09fe53cf83b89f3",
+    "content-hash": "4da5642618e274c116258fb25c3eca20",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -2003,6 +2003,63 @@
                 }
             ],
             "time": "2026-08-24T09:15:32+00:00"
+        },
+        {
+            "name": "hongayetu/logigate-sdk",
+            "version": "v1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/HongaYetu/logigate-sdk.git",
+                "reference": "f3dafa1492c6efdbadcc5b22fe3e064ef7542595"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/HongaYetu/logigate-sdk/zipball/f3dafa1492c6efdbadcc5b22fe3e064ef7542595",
+                "reference": "f3dafa1492c6efdbadcc5b22fe3e064ef7542595",
+                "shasum": ""
+            },
+            "require": {
+                "guzzlehttp/guzzle": "^7.0",
+                "php": "^8.1"
+            },
+            "suggest": {
+                "illuminate/support": "Para integração Laravel (ServiceProvider, Facade, config publicável)"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "aliases": {
+                        "Logigate": "HongaYetu\\LogigateSDK\\Facades\\Logigate"
+                    },
+                    "providers": [
+                        "HongaYetu\\LogigateSDK\\LogigateServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "files": [
+                    "src/helpers.php"
+                ],
+                "psr-4": {
+                    "HongaYetu\\LogigateSDK\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Honga Yetu",
+                    "email": "dev@hongayetu.ao"
+                }
+            ],
+            "description": "SDK para integração com a API do Logigate ERP da plataforma Honga Yetu",
+            "support": {
+                "issues": "https://github.com/HongaYetu/logigate-sdk/issues",
+                "source": "https://github.com/HongaYetu/logigate-sdk/tree/v1.0.0"
+            },
+            "time": "2026-03-30T00:17:05+00:00"
         },
         {
             "name": "jfcherng/php-color-output",

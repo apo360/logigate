@@ -13,6 +13,7 @@
         "barryvdh/laravel-dompdf": "^3.0",
         "cossou/jasperphp": "^2.8",
         "geekcom/phpjasper": "^3.4",
+        "hongayetu/logigate-sdk": "1.0",
         "laravel/framework": "^12.0",
         "laravel/jetstream": "^5.1",
         "laravel/sanctum": "^4.0",

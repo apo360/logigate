@@ -12,6 +12,13 @@
         <div class="grid gap-6 lg:grid-cols-[1fr_340px]">
             <section class="rounded-lg bg-white p-6 shadow-sm">
                 @include('checkout.error')
+                @if($canManage && ($paymentView['provider'] ?? '') === 'honga_yetu' && in_array($paymentStatus, ['pending', 'processing', 'expired'], true))
+                    <div class="my-4 flex flex-wrap gap-3">
+                        <button type="button" wire:click="{{ $method === 'GPO' ? 'retryGpo' : 'switchToRef' }}" wire:loading.attr="disabled" class="rounded border border-blue-600 px-4 py-2 text-blue-800">Repetir pedido de pagamento</button>
+                        @if($method === 'GPO')<button type="button" wire:click="switchToRef" wire:loading.attr="disabled" class="rounded border border-slate-300 px-4 py-2">Usar referência</button>@endif
+                    </div>
+                @endif
+
 
                 @if(! $this->hasPayment && ! $canManage)
                     <p class="rounded-lg bg-blue-50 p-4 text-blue-900">A contratação e o pagamento são geridos pelo Administrador ou Gestor Financeiro da empresa.</p>

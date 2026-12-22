@@ -90,6 +90,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session')])->group(fun
     Route::post('/empresa-contexto', [EmpresaContextController::class, 'update'])->name('empresa-context.update');
 
     Route::post('/logout', function (Request $request) {
+        if ($request->session()->has('honga_session_id')) {
+            return app(\App\Http\Controllers\HongaAuthController::class)->logout($request, app(\App\Infrastructure\Honga\HongaAuthClient::class));
+        }
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -117,6 +120,9 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session')])->group(fun
         Route::view('/integracoes', 'admin.integracoes')->name('integracoes.index');
         Route::view('/integracoes/facturacao-hongayetu', 'integracoes.facturacao-hongayetu')->name('integracoes.facturacao-hongayetu');
         Route::middleware('facturacao.hongayetu.active')->group(function () {
+            Route::get('/integracoes/facturacao-hongayetu/facturas/{invoice}/pdf', [\App\Http\Controllers\FacturaExternaDocumentoController::class, 'pdf'])->whereNumber('invoice')->name('integracoes.facturacao-hongayetu.pdf');
+            Route::post('/integracoes/facturacao-hongayetu/facturas/{invoice}/anular', [\App\Http\Controllers\FacturaExternaDocumentoController::class, 'anular'])->whereNumber('invoice')->name('integracoes.facturacao-hongayetu.anular');
+
             Route::view('/integracoes/facturacao-hongayetu/facturas', 'integracoes.facturacao-hongayetu-facturas')->name('integracoes.facturacao-hongayetu.facturas');
             Route::view('/integracoes/facturacao-hongayetu/emitir-ft', 'integracoes.facturacao-hongayetu-emitir-ft')->name('integracoes.facturacao-hongayetu.emitir-ft');
         });
