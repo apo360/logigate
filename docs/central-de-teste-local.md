@@ -115,3 +115,7 @@ As provas anteriores foram feitas na porta 8011 com `.env.central-teste`; após 
 
 
 A mudança para a porta 8000 foi verificada com o OAuth (novo callback aceite), os dois receptores de avisos (202 para assinatura válida; 401 sem assinatura), as migrações da integração e a comparação dos dados da central com o backup. Não foram alteradas empresas, contas, clientes, estabelecimentos, ligações, documentos ou cobranças da central. O servidor anterior da porta 8011 foi parado.
+
+## Prova na main e porta 8000 — 23/12/2026
+
+O [relatório dos testes na main de 23/12/2026](resultados-testes-main-2026-12-23.md) regista a entrada pela Honga Yetu, a ligação da Filial Main, o pagamento simulado de 17.100 AOA para o próximo período e a emissão, descarga do PDF e anulação da FT EPMD12026/1 pelo SDK. Inclui os resultados observados nos dois sistemas, os avisos entregues e os limites desta execução, sem credenciais.
