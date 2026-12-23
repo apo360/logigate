@@ -1,19 +1,32 @@
-<!DOCTYPE html>
-<html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ligação ao Logigate</title>@vite(['resources/css/app.css', 'resources/js/app.js'])</head>
-<body class="bg-gray-100 text-gray-900"><main class="mx-auto max-w-xl p-8">
-<h1 class="text-2xl font-bold">Ligação ao Logigate</h1><p class="my-4">{{ $empresa->Empresa }} · {{ $empresa->NIF }}</p>
-<x-validation-errors class="text-red-700" />
-@if(session('status'))<p role="status" class="my-4">{{ session('status') }}</p>@endif
-@if($error)<p role="alert" class="my-4 text-red-700">{{ $error }}</p>@endif
-<p>Estado: <strong>{{ data_get($integration?->config, 'ligacao_estado', 'por ligar') }}</strong></p>
-@if($integration?->ultimo_erro)<p class="my-4">{{ $integration->ultimo_erro }}</p>@endif
-@if(data_get($integration?->config, 'ligacao_estado') === 'pendente')<p class="my-4">O administrador da empresa precisa de aceitar o pedido na central e escolher o estabelecimento. A ligação será actualizada quando recebermos a confirmação.</p>@endif
-@if(data_get($integration?->config, 'ligacao_estado') !== 'activa')
-<form method="post" action="{{ route('honga.ligacao.store') }}" class="my-6 space-y-4 rounded bg-white p-6">@csrf
-@if(!data_get($integration?->config, 'ligacao_pedido')) @include('integracoes.dados-ligacao') @endif
-@if(in_array(data_get($integration?->config, 'ligacao_estado'), ['recusada', 'expirada']))<input type="hidden" name="renovar" value="1"><p>Ao continuar, será enviado um novo pedido de ligação.</p>@endif
-<button class="rounded bg-blue-700 px-4 py-2 text-white">{{ data_get($integration?->config, 'ligacao_pedido') ? 'Verificar pedido' : 'Ligar empresa' }}</button>
-</form>
-@endif
-<a class="mr-4 text-blue-700 underline" href="{{ route('dashboard') }}">Continuar</a><a class="text-blue-700 underline" href="{{ route('billing.plans') }}">Planos</a>
-</main></body></html>
+@php
+    $state = data_get($integration?->config, 'ligacao_estado', 'por_ligar');
+    $states = [
+        'activa' => ['Empresa ligada', 'A ligação ao Logigate está activa. Pode continuar para os processos da sua empresa.', '✓'],
+        'pendente' => ['A aguardar aceitação', 'O administrador da empresa precisa de aceitar o pedido e escolher o estabelecimento. A ligação será actualizada quando recebermos a confirmação.', '↗'],
+        'recusada' => ['Pedido não aceite', 'O pedido de ligação foi recusado. Consulte o motivo e, se necessário, envie um novo pedido.', '!'],
+        'expirada' => ['O pedido expirou', 'O prazo de aceitação terminou. Pode enviar um novo pedido para ligar a empresa.', '↻'],
+        'por_ligar' => ['Vamos ligar a sua empresa', 'Confirme os dados abaixo para ligar a empresa ao Logigate.', '↗'],
+    ];
+    [$stateTitle, $stateDescription, $stateIcon] = $states[$state] ?? $states['por_ligar'];
+@endphp
+<x-access-layout title="Ligação ao Logigate" :step="$state === 'activa' ? 3 : 2">
+    <div class="provider-brand"><img src="{{ asset('images/brands/honga-yetu.webp') }}" alt="Honga Yetu" width="122" height="77"><span>A SUA EMPRESA<br>LIGADA AO LOGIGATE</span></div>
+    <span class="eyebrow">LIGAÇÃO DA EMPRESA</span><h1>{{ $state === 'activa' ? 'Tudo pronto para continuar.' : 'Falta pouco para começar.' }}</h1>
+    <div class="company-summary"><strong>{{ $empresa->Empresa }}</strong><span>NIF {{ $empresa->NIF }}</span></div>
+    <x-validation-errors role="alert" />
+    @if(session('status'))<p role="status" class="notice notice--success">{{ session('status') }}</p>@endif
+    @if($error)<p role="alert" class="notice notice--error">{{ $error }}</p>@endif
+    <div class="connection-state {{ $state === 'pendente' ? 'connection-state--pending' : '' }} {{ in_array($state, ['recusada', 'expirada']) ? 'connection-state--error' : '' }}" role="status"><span class="state-icon" aria-hidden="true">{{ $stateIcon }}</span><div><strong>{{ $stateTitle }}</strong><p>{{ $stateDescription }}</p></div></div>
+    @if($integration?->ultimo_erro)<p class="notice notice--error">{{ $integration->ultimo_erro }}</p>@endif
+    @if($state !== 'activa')
+    <form method="post" action="{{ route('honga.ligacao.store') }}" class="account-form">@csrf
+        @if(!data_get($integration?->config, 'ligacao_pedido')) @include('integracoes.dados-ligacao') @endif
+        @if(in_array($state, ['recusada', 'expirada']))<input type="hidden" name="renovar" value="1">@endif
+        <button class="primary-button" type="submit">{{ in_array($state, ['recusada', 'expirada']) ? 'Enviar novo pedido' : (data_get($integration?->config, 'ligacao_pedido') ? 'Verificar pedido' : 'Ligar empresa') }} <span aria-hidden="true">→</span></button>
+    </form>
+    <div class="button-row"><a class="secondary-button" href="{{ route('dashboard') }}">Continuar no Logigate</a><a class="secondary-button" href="{{ route('billing.plans') }}">Ver planos</a></div>
+    @else
+    <a class="primary-button" href="{{ route('dashboard') }}">Entrar na empresa <span aria-hidden="true">→</span></a>
+    <p class="form-caption"><a class="text-link" href="{{ route('billing.plans') }}">Consultar planos e subscrição</a></p>
+    @endif
+</x-access-layout>

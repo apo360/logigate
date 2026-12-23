@@ -1,37 +1,21 @@
-<!DOCTYPE html>
-<html lang="pt">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Completar registo — Aduaneiro</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="min-h-screen bg-gray-100 text-gray-900">
-    <main class="mx-auto max-w-lg px-6 py-12">
-        <h1 class="text-2xl font-bold">Completar o registo</h1>
-        <p class="mt-3 text-gray-600">Olá, {{ auth()->user()->name }}. Preenche os dados da tua empresa para começar.</p>
-        <x-validation-errors class="mt-4 text-red-700" />
-        <form action="{{ route('honga.registo.store') }}" method="post" class="mt-6 space-y-5 rounded-lg bg-white p-6 shadow">
-            @csrf
-            <label class="block">Nome da empresa
-                <input name="empresa" value="{{ old('empresa') }}" required maxlength="255" class="mt-1 block w-full rounded border-gray-300">
-            </label>
-            <label class="block">NIF
-                <input name="nif" value="{{ old('nif') }}" required maxlength="20" inputmode="numeric" pattern="([0-9]{10}|[0-9]{9}[a-zA-Z]{2}[0-9]{3})" class="mt-1 block w-full rounded border-gray-300">
-            </label>
-            <label class="block">Endereço
-                <input name="endereco" value="{{ old('endereco') }}" required maxlength="500" class="mt-1 block w-full rounded border-gray-300">
-            </label>
-            @if(config('honga.services_url'))
-                @if($centralError)<p role="alert" class="text-red-700">{{ $centralError }}</p>@endif
-                @include('integracoes.dados-ligacao')
-            @endif
-            <button class="w-full rounded bg-blue-700 px-4 py-3 font-semibold text-white">Começar</button>
-        </form>
-        <form action="{{ route('logout') }}" method="post" class="mt-5">
-            @csrf
-            <button class="text-blue-700 underline">Sair da conta</button>
-        </form>
-    </main>
-</body>
-</html>
+<x-access-layout title="Completar o registo" :step="2" :wide="true">
+    <div class="provider-brand"><img src="{{ asset('images/brands/honga-yetu.webp') }}" alt="Honga Yetu" width="122" height="77"><span>CONTA LIGADA<br>À HONGA YETU</span></div>
+    <span class="eyebrow">MAIS UM PASSO</span><h1>Vamos conhecer a sua empresa.</h1>
+    <p class="intro">Olá, {{ auth()->user()->name }}. Complete os dados para preparar a sua empresa no Logigate.</p>
+    <div class="signed-account"><span class="account-avatar" aria-hidden="true">{{ mb_substr(auth()->user()->name, 0, 1) }}</span><div><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->email }}</small></div><span class="status-dot" aria-label="Conta ligada"></span></div>
+    <x-validation-errors role="alert" />
+    <form action="{{ route('honga.registo.store') }}" method="post" class="account-form">@csrf
+        <div class="form-grid">
+            <label class="field field--full">Nome da empresa<input name="empresa" value="{{ old('empresa') }}" required maxlength="255" autocomplete="organization" placeholder="Nome comercial da empresa"></label>
+            <label class="field field--full">NIF<input name="nif" value="{{ old('nif') }}" required maxlength="20" pattern="([0-9]{10}|[0-9]{9}[a-zA-Z]{2}[0-9]{3})" placeholder="NIF da empresa"><small>Indique o NIF ou o número de identificação aceite para o registo.</small></label>
+            <label class="field field--full">Endereço<input name="endereco" value="{{ old('endereco') }}" required maxlength="255" autocomplete="street-address" placeholder="Rua, bairro e localidade"></label>
+        </div>
+        @if(config('honga.services_url'))
+            <p class="field-heading">DADOS PARA A LIGAÇÃO AO LOGIGATE</p>
+            @if($centralError)<p role="alert" class="notice notice--error">{{ $centralError }}</p>@endif
+            @include('integracoes.dados-ligacao')
+        @endif
+        <button class="primary-button" type="submit">Criar empresa e continuar <span aria-hidden="true">→</span></button>
+        <p class="form-caption">Se o NIF já estiver no Logigate, será enviado um pedido de ligação.</p>
+    </form>
+</x-access-layout>
