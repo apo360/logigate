@@ -21,6 +21,8 @@ final class EloquentProdutoRepository implements ProdutoRepositoryInterface
 
     public function createForEmpresa(Empresa $empresa, array $attributes): Produto
     {
+        // The legacy schema stores an empty category as a non-null string.
+        $attributes['ProductGroup'] = $attributes['ProductGroup'] ?? '';
         return Produto::create(array_merge($attributes, [
             'empresa_id' => $empresa->id,
         ]));
@@ -28,6 +30,7 @@ final class EloquentProdutoRepository implements ProdutoRepositoryInterface
 
     public function update(Produto $produto, array $attributes): Produto
     {
+        if (array_key_exists('ProductGroup', $attributes)) $attributes['ProductGroup'] = $attributes['ProductGroup'] ?? '';
         $produto->update($attributes);
 
         return $produto->refresh();
@@ -50,10 +53,7 @@ final class EloquentProdutoRepository implements ProdutoRepositoryInterface
 
     public function currentPrice(Produto $produto): ?ProductPrice
     {
-        return ProductPrice::query()
-            ->where('fk_product', $produto->id)
-            ->latest('created_at')
-            ->first();
+        return $produto->price()->first();
     }
 
     public function setStatus(Produto $produto, int $status): Produto
@@ -78,25 +78,33 @@ final class EloquentProdutoRepository implements ProdutoRepositoryInterface
         $search = trim((string) ($filters['search'] ?? ''));
         $taxa = trim((string) ($filters['taxa'] ?? ''));
         $productType = trim((string) ($filters['productType'] ?? ''));
+        $status = (string) ($filters['status'] ?? '');
+        $category = filter_var($filters['category'] ?? null, FILTER_VALIDATE_INT);
 
         return Produto::query()
-            ->with(['price', 'grupo', 'salesLines'])
+            ->with(['price', 'grupo', 'tipo'])
             ->where('empresa_id', $empresa->id)
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $query) use ($search) {
                     $query->where('ProductDescription', 'like', "%{$search}%")
                         ->orWhere('ProductCode', 'like', "%{$search}%");
+                    $query->orWhere('ProductNumberCode', 'like', "%{$search}%");
                 });
             })
             ->when($taxa !== '', fn (Builder $query) => $query->whereHas('price', fn (Builder $price) => $price->where('imposto', $taxa)))
             ->when($productType !== '', fn (Builder $query) => $query->where('ProductType', $productType))
-            ->orderBy($sortField, $sortDirection)
+            ->when(in_array($status, ['0', '1'], true), fn (Builder $query) => $query->where('status', (int) $status))
+            ->when($category && $category > 0, fn (Builder $query) => $query->where('ProductGroup', $category))
+            ->when($sortField === 'price.venda', fn (Builder $query) => $query->orderBy(
+                ProductPrice::select('venda')->whereColumn('fk_product', 'produtos.id')->latest('created_at')->orderByDesc('id')->limit(1), $sortDirection
+            ), fn (Builder $query) => $query->orderBy($sortField, $sortDirection))
+            ->orderByDesc('produtos.id')
             ->paginate($perPage);
     }
 
     private function allowedSortField(string $field): string
     {
-        return in_array($field, ['ProductType', 'ProductDescription', 'ProductCode', 'created_at', 'status'], true)
+        return in_array($field, ['ProductType', 'ProductDescription', 'ProductCode', 'created_at', 'status', 'price.venda'], true)
             ? $field
             : 'created_at';
     }

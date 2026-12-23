@@ -2,14 +2,14 @@
 
 namespace App\Livewire\Empresa;
 
+use App\Application\Arquivo\Actions\CriarPastaEmpresaAction;
+use App\Application\Arquivo\DTOs\StorageStatusDTO;
+use App\Application\Arquivo\Services\ArquivoStorageService;
 use App\Application\Integracoes\Actions\ActivarIntegracaoAction;
 use App\Application\Integracoes\Actions\ActualizarCredenciaisIntegracaoAction;
 use App\Application\Integracoes\Actions\DesactivarIntegracaoAction;
 use App\Application\Integracoes\Actions\TestarIntegracaoAction;
 use App\Application\Integracoes\DTOs\IntegracaoConfigDTO;
-use App\Application\Arquivo\Actions\CriarPastaEmpresaAction;
-use App\Application\Arquivo\DTOs\StorageStatusDTO;
-use App\Application\Arquivo\Services\ArquivoStorageService;
 use App\Domains\Integracoes\Enums\EstadoIntegracaoEnum;
 use App\Domains\Integracoes\Enums\ProvedorIntegracaoEnum;
 use App\Domains\Integracoes\Enums\TipoIntegracaoEnum;
@@ -136,6 +136,7 @@ class EmpresaIntegracoes extends Component
 
         if (! $storage->isConfigured()) {
             $this->dispatch('toast', type: 'error', message: 'S3 não configurado. Defina credenciais, região e bucket antes de criar a pasta raiz.');
+
             return;
         }
 
@@ -173,7 +174,7 @@ class EmpresaIntegracoes extends Component
         return EmpresaIntegracao::query()
             ->where('empresa_id', $this->empresa->id)
             ->get()
-            ->keyBy(fn (EmpresaIntegracao $integration) => $integration->tipo->value . ':' . $integration->provedor->value);
+            ->keyBy(fn (EmpresaIntegracao $integration) => $integration->tipo->value.':'.$integration->provedor->value);
     }
 
     public function storageStatus(): StorageStatusDTO
@@ -220,6 +221,9 @@ class EmpresaIntegracoes extends Component
         if (in_array($this->selectedProvedor, [ProvedorIntegracaoEnum::MetaWhatsApp->value, ProvedorIntegracaoEnum::GenericWhatsApp->value], true)) {
             $base['form.config.default_language'] = ['nullable', 'string', 'max:20'];
             $base['form.config.templates'] = ['nullable', 'string', 'max:2000'];
+            $base['form.config.graph_version'] = ['nullable', 'regex:/^v\d+\.\d+$/'];
+            $base['form.config.portal_access_template'] = ['nullable', 'regex:/^[a-z0-9_]{1,512}$/'];
+            $base['form.config.portal_email_notice_template'] = ['nullable', 'regex:/^[a-z0-9_]{1,512}$/'];
             $base['form.credentials.access_token'] = ['nullable', 'string', 'max:2000'];
             $base['form.credentials.phone_number_id'] = ['nullable', 'string', 'max:255'];
             $base['form.credentials.business_account_id'] = ['nullable', 'string', 'max:255'];
@@ -240,8 +244,11 @@ class EmpresaIntegracoes extends Component
             'empresa_fiscal_id' => '',
             'nif' => $this->empresa?->NIF ?? '',
             'idempotency_strategy' => 'empresa_tipo_origem_id',
-            'default_language' => 'pt_AO',
+            'default_language' => 'pt_PT',
             'templates' => '',
+            'graph_version' => 'v27.0',
+            'portal_access_template' => '',
+            'portal_email_notice_template' => '',
         ], $existing);
     }
 

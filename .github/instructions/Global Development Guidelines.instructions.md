@@ -16,22 +16,28 @@ These are the foundational rules for the entire Logigate Customs ERP project. Th
 ## 2. ARCHITECTURE & CODING STANDARDS
 
 - **DDD Structure (Pragmatic):** Respect the separation of concerns.
-  - **`Domain`:** Entities, Value Objects, Aggregates, Domain Events, Repository Interfaces.
-  - **`Application`:** Services, Actions (single-purpose classes), DTOs.
-  - **`Infrastructure`:** Eloquent Models (implementing Repository interfaces), External API Clients, Mailers, Queue Jobs.
-  - **`Presentation`:** Controllers, Livewire Components, Blade Views, Form Requests.
+  - **Domain (`app/Domains`):** Business rules, Value Objects, Enums, Domain Events and existing Repository Interfaces. Avoid new dependencies from Domain to Application.
+  - **Application (`app/Application`):** Use cases, single-purpose Actions, DTOs, Queries and orchestration services, grouped by module.
+  - **Infrastructure (`app/Infrastructure`):** Infrastructure adapters and persistence implementations as modules are migrated. Keep existing Eloquent Models in `app/Models`; do not move classes solely to match an ideal layout.
+  - **Presentation (`app/Http`, `app/Livewire`, `resources/views`):** Controllers, Livewire Components, Blade Views and Form Requests.
+  - **Existing layout:** Several modules still have actions, queries and Eloquent repositories under Domains. Preserve their public entry points until consumers, bindings and tests can migrate together. `app/Actions` currently holds Fortify, Jetstream and subscription actions; it is not the general destination for operational use cases. Keep clearly scoped cross-cutting services in `app/Services` and review module-specific services individually.
+  - **Processo:** New create/update/finalize flows use `App\Application\Processo\Actions\CriarProcessoAction`, `AtualizarProcessoAction` and `FinalizarProcessoAction`. Do not recreate the absent `App\Services\ProcessoService` or `App\Domains\Processos\Actions\CreateProcessAction` paths.
+  - **References:** [Layer map](../../docs/mapa-camadas-2026-11-20.md) and [UI architecture guide](../../LOGIGATE_UI_ARCHITECTURE.md). The map distinguishes existing paths from future consolidation work.
 - **Naming Conventions:**
-  - **Actions:** Use descriptive verbs in the class name, e.g., `CreateProcessoAction`, `CalculateInvoiceTotalsAction`.
+  - **Actions:** Use descriptive verbs and normally the `Action` suffix, e.g., `CriarProcessoAction`. Follow the module's existing language and public contracts.
   - **Services:** Use nouns, e.g., `ProcessoService`, `LicenciamentoService`.
-  - **Livewire Components:** Suffix with `Component`, e.g., `DashboardComponent`, `ClientesListComponent`.
-  - **Models:** Singular, snake_case for table names (plural).
+  - **Livewire Components:** Use descriptive PascalCase names such as `ProcessosTable`, `ProcessoCreate`, `ProcessoEdit` and `ExportadorQuickForm`. The `Component` suffix is optional. Preserve existing class names and aliases; new aliases/view segments use kebab-case following the namespace, e.g., `processo.processo-create`.
+  - **Properties and view variables:** Prefer camelCase for new contracts. Preserve existing field names such as `customer_id`, `TipoProcesso` and `DataAbertura` in bindings, DTOs and payloads until an explicit contract migration.
+  - **Events:** New Livewire events use `$this->dispatch()` and kebab-case. Preserve existing names and payloads until producers and consumers migrate together.
+  - **Models:** Singular PascalCase classes; use snake_case for new table/column names following the module. Preserve legacy schema names.
+  - **Blade components:** Use verified local components and their actual props/slots. The UI guide lists table, form and modal contracts; do not assume missing `x-table.th`, `x-table.td` or `x-form.input` components exist.
 - **Avoid Over-Engineering:** Prefer Action classes over complex Service classes for single, distinct operations. Do not introduce `Repository` interfaces unless you plan to swap the data source (cache, external API, etc.).
 
 ## 3. CRITICAL BUSINESS RULES (Non-Negotiable)
 
 - **Multi-Tenancy (`empresa_id`):**
-  - **ABSOLUTELY CRITICAL.** Every database query fetching business data (Clientes, Processos, Mercadorias, etc.) **MUST** scope by the current authenticated user's `empresa_id`.
-  - **Exceptions:** System tables (Users, Roles, Permissions, Configurations) should be globally scoped but carefully verified.
+  - **ABSOLUTELY CRITICAL.** Every database query fetching tenant business data (Clientes, Processos, Mercadorias, etc.) **MUST** use the validated active company context (`App\Support\TenantContext` and the module's access services), not a legacy user field or arbitrary request ID. Preserve explicit association rules for shared records.
+  - **System data and RBAC:** Do not assume Users, Roles or Permissions are globally accessible. Verify membership, company-scoped Spatie Teams rules and the existing distinction between business permissions and system administration. Global catalogues still require appropriate authorization.
   - **Routing:** Always use Route Model Binding **with explicit scoping** to ensure a user cannot access a model from another tenant.
   - *Prevention:* Avoid using `Model::find($id)` without an explicit tenant check.
 - **Protected Modules (Do NOT touch without explicit user permission):**
@@ -71,7 +77,7 @@ These are the foundational rules for the entire Logigate Customs ERP project. Th
 ## 7. PERFORMANCE DIRECTIVES
 
 - **N+1 Prevention:** If you see a loop with `Model::find()` or `$relation->something`, immediately recommend or implement eager loading (`->with()`).
-- **Livewire Rendering:** Avoid expensive database queries inside the `render()` method. Use `#[Computed]` properties for caching query results across renders.
+- **Livewire Rendering:** Extract complex queries into module query/services and avoid expensive work in `render()`. Use `#[Computed]` only with its actual cache lifetime; do not assume it caches across renders or replaces efficient queries and authorization. Blade may format presentation values but must not query the database or calculate business rules.
 - **Queues:** Offload heavy tasks (PDF generation, large exports, API synchronizations) to Laravel Jobs.
 
 ## 8. COMMUNICATION STYLE

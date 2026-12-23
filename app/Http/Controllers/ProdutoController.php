@@ -2,6 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Application\FacturacaoIntegracao\Actions\SincronizarProdutoFacturacaoAction;
+use App\Application\FacturacaoIntegracao\DTOs\SincronizarProdutoFacturacaoDTO;
+use App\Application\Integracoes\Services\IntegracaoResolverService;
+use App\Domains\FacturacaoIntegracao\Exceptions\FacturacaoIntegracaoException;
+use App\Domains\Integracoes\Enums\ProvedorIntegracaoEnum;
+use App\Domains\Integracoes\Enums\TipoIntegracaoEnum;
+use App\Domains\Integracoes\Exceptions\IntegracaoNaoConfiguradaException;
 use App\Domains\Produtos\Actions\CreateProdutoAction;
 use App\Domains\Produtos\Actions\DeleteProdutoAction;
 use App\Domains\Produtos\Actions\ToggleProdutoStatusAction;
@@ -9,23 +16,47 @@ use App\Domains\Produtos\Actions\UpdateProdutoAction;
 use App\Domains\Produtos\Actions\UpdateProdutoPriceAction;
 use App\Domains\Produtos\Data\ProdutoFormData;
 use App\Domains\Produtos\Data\ProdutoPriceData;
-use App\Domains\Produtos\Queries\ProdutoTableQuery;
-use App\Http\Requests\ServicoProdutoRequest;
 use App\Http\Requests\ServicoProdutoPriceRequest;
+use App\Http\Requests\ServicoProdutoRequest;
 use App\Models\Produto;
-use App\Models\ProductGroup;
-use App\Models\ProductType;
-use App\Models\ProductExemptionReason;
-use App\Models\ProductPriceLogs;
 use App\Models\TaxTable;
-use App\Services\ProdutoService;
 use App\Services\ProdutoPriceService;
-use Illuminate\Support\Facades\Log;
+use App\Services\ProdutoService;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ProdutoController extends AuthenticatedController
 {
+    public function sincronizarFacturacao(
+        Produto $produto,
+        IntegracaoResolverService $resolver,
+        SincronizarProdutoFacturacaoAction $action,
+    ) {
+        $this->authorize('update', $produto);
+        abort_unless((int) $produto->empresa_id === (int) $this->empresa->id, 403);
+
+        try {
+            $integracao = $resolver->resolveForEmpresaId(
+                (int) $this->empresa->id,
+                TipoIntegracaoEnum::Facturacao,
+                ProvedorIntegracaoEnum::HongayetuFacturacao,
+            );
+            $dto = SincronizarProdutoFacturacaoDTO::fromProduto($produto, $integracao->id);
+            $action->execute($dto);
+        } catch (\InvalidArgumentException|\ValueError $exception) {
+            return back()->with('error', 'Verifique o tipo, preço e imposto do produto/serviço antes de sincronizar.');
+        } catch (IntegracaoNaoConfiguradaException|FacturacaoIntegracaoException $exception) {
+            return back()->with('error', 'Não foi possível sincronizar. Verifique a integração de facturação e os seus registos.');
+        } catch (LockTimeoutException $exception) {
+            return back()->with('error', 'Este artigo já está a ser sincronizado. Tente novamente dentro de instantes.');
+        }
+
+        return back()->with('status', 'Produto/Serviço sincronizado com a Facturação Hongayetu.');
+    }
+
     protected ProdutoService $productService;
+
     protected ProdutoPriceService $priceService;
 
     public function __construct(ProdutoService $productService, ProdutoPriceService $priceService)
@@ -39,16 +70,10 @@ class ProdutoController extends AuthenticatedController
     /**
      * Listagem
      */
-    public function index(ProdutoTableQuery $query)
+    public function index()
     {
         $this->authorize('viewAny', Produto::class);
-        return view('service.list_service_produto', [
-            'products' => $query->paginate($this->empresa),
-            'taxas' => TaxTable::orderBy('TaxPercentage', 'desc')->get(),
-            'productTypes' => ProductType::all(),
-            'productExemptionReasons' => ProductExemptionReason::all(),
-            'grupoProduto' => ProductGroup::all()
-        ]);
+        return view('service.list_service_produto');
     }
 
     /**
@@ -57,12 +82,7 @@ class ProdutoController extends AuthenticatedController
     public function create()
     {
         $this->authorize('create', Produto::class);
-        return view('service.create_service', [
-            'productTypes' => ProductType::all(),
-            'productExemptionReasons' => ProductExemptionReason::all(),
-            'taxas' => TaxTable::orderBy('TaxPercentage', 'desc')->get(),
-            'categories' => ProductGroup::all(),
-        ]);
+        return view('service.create_service');
     }
 
     /**
@@ -72,8 +92,7 @@ class ProdutoController extends AuthenticatedController
         ServicoProdutoRequest $request,
         ServicoProdutoPriceRequest $priceRequest,
         CreateProdutoAction $action
-    )
-    {
+    ) {
         $action->execute(
             ProdutoFormData::fromArray($request->validated()),
             ProdutoPriceData::fromArray($priceRequest->validated()),
@@ -89,17 +108,7 @@ class ProdutoController extends AuthenticatedController
     public function show(Produto $produto)
     {
         $this->authorize('view', $produto);
-        $id = $produto->getKey();
-        return view('service.show_service', [
-            'produto' => Produto::with(['price', 'grupo', 'tipo', 'empresa'])
-                ->where('empresa_id', $this->empresa->id)
-                ->findOrFail($id),
-            'productTypes' => ProductType::all(),
-            'productExemptionReasons' => ProductExemptionReason::all(),
-            'categories' => ProductGroup::all(),
-            'taxas' => TaxTable::orderBy('TaxPercentage', 'desc')->get(),
-            'LogsPrices' => ProductPriceLogs::where('produto_id', $id)->get(),
-        ]);
+        return view('service.show_service', compact('produto'));
     }
 
     /**
@@ -107,14 +116,9 @@ class ProdutoController extends AuthenticatedController
      */
     public function edit($id)
     {
-        $this->authorize('update', Produto::where('empresa_id', $this->empresa->id)->findOrFail($id));
-        return view('service.edit_service', [
-            'produto' => Produto::where('empresa_id', $this->empresa->id)->findOrFail($id),
-            'productTypes' => ProductType::all(),
-            'productExemptionReasons' => ProductExemptionReason::all(),
-            'categories' => ProductGroup::all(),
-            'taxas' => TaxTable::orderBy('TaxPercentage', 'desc')->get()
-        ]);
+        $produto = Produto::where('empresa_id', $this->empresa->id)->findOrFail($id);
+        $this->authorize('update', $produto);
+        return view('service.edit_service', compact('produto'));
     }
 
     /**
@@ -128,7 +132,6 @@ class ProdutoController extends AuthenticatedController
             $this->empresa
         );
 
-        
         return redirect()->back()
             ->with('success', 'Produto/Serviço atualizado com sucesso');
     }
@@ -149,6 +152,7 @@ class ProdutoController extends AuthenticatedController
     public function export()
     {
         $this->authorize('viewAny', Produto::class);
+
         return $this->productService->exportCSV();
     }
 
@@ -158,6 +162,7 @@ class ProdutoController extends AuthenticatedController
     public function import()
     {
         $this->authorize('create', Produto::class);
+
         return $this->productService->importCSV(request());
     }
 
@@ -167,8 +172,9 @@ class ProdutoController extends AuthenticatedController
     public function report()
     {
         $this->authorize('viewAny', Produto::class);
+
         return view('produtos.reports', [
-            'topSellingProducts' => $this->productService->getTopSellingProducts()
+            'topSellingProducts' => $this->productService->getTopSellingProducts(),
         ]);
     }
 
@@ -196,25 +202,25 @@ class ProdutoController extends AuthenticatedController
             'taxas' => TaxTable::orderBy('TaxPercentage', 'desc')->get(),
             'temUsoFiscal' => false, // Ajuste conforme necessário
         ]);
-        //return redirect()->back()->with('status', 'Estado alterado.');
+        // return redirect()->back()->with('status', 'Estado alterado.');
     }
 
     /**
      * Atualizar preço (lógica)
-     */    
+     */
     public function updatePrice(Request $request, Produto $produto, UpdateProdutoPriceAction $action)
     {
         $this->authorize('update', $produto);
         // Validação
         $request->validate([
             'new_price' => 'required|numeric|min:0.01',
-            'motivo'     => 'nullable|string|max:500',
-            'notificar'  => 'nullable|in:0,1',
-            'observacoes'=> 'nullable|string|max:1000',
+            'motivo' => 'nullable|string|max:500',
+            'notificar' => 'nullable|in:0,1',
+            'observacoes' => 'nullable|string|max:1000',
         ]);
 
         // Normaliza o array estruturado para o service
-        $data = $request->only(['new_price','motivo','notificar','observacoes']);
+        $data = $request->only(['new_price', 'motivo', 'notificar', 'observacoes']);
 
         try {
             // Fluxo completo de atualização de preço
@@ -237,5 +243,4 @@ class ProdutoController extends AuthenticatedController
             ->route('produtos.show', $produto->id)
             ->with('status', 'Preço atualizado com sucesso.');
     }
-
 }

@@ -101,7 +101,23 @@ final class DocumentoPolicy
             return false;
         }
 
-        if ($documento->documentable_type !== Customer::class || (int) $documento->documentable_id !== (int) $portal->customer_id) {
+        if ($documento->is_confidential || $documento->trashed()) {
+            return false;
+        }
+
+        if ($documento->contexto === 'customer') {
+            if ($documento->documentable_type !== Customer::class || (int) $documento->documentable_id !== (int) $portal->customer_id) {
+                return false;
+            }
+        } elseif ($documento->contexto === 'processo') {
+            if ($documento->documentable_type !== \App\Models\Processo::class
+                || ! $documento->processo_id
+                || (int) $documento->documentable_id !== (int) $documento->processo_id
+                || ! app(\App\Application\ClientePortal\Services\ClientePortalConsultaService::class)
+                    ->processos($portal)->whereKey($documento->processo_id)->exists()) {
+                return false;
+            }
+        } else {
             return false;
         }
 

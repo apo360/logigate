@@ -1,66 +1,66 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Logigate
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+ERP aduaneiro e plataforma SaaS para gestão de clientes, processos, licenciamentos, mercadorias e documentos, com portal do cliente, pauta e marketplace.
 
-## About Laravel
+## Documentação
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- [Índice da documentação](docs/README.md): guias, implementações, auditorias e propostas.
+- [Plano de trabalho](TODO.md): reorganização e revisão da Fase 3 de documentos.
+- [Arquitectura da interface](LOGIGATE_UI_ARCHITECTURE.md): padrões e caminho oficial de Processo.
+- [Preparação da V1](docs/liberacao-v1.md): critérios e pendências de homologação.
+- [Instruções de desenvolvimento](.github/instructions/Global%20Development%20Guidelines.instructions.md): regras do projecto.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Tecnologias
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Os manifestos declaram PHP `^8.2`, Laravel `^12.0`, Livewire `^3.0`, Jetstream, Sanctum, Spatie Permission e armazenamento S3. O projecto usa MySQL/MariaDB, Blade, Tailwind CSS, Alpine.js, Vite e PHPUnit.
 
-## Learning Laravel
+Consultar `composer.lock` e `package-lock.json` para versões fixadas e o ambiente instalado para versões efectivamente disponíveis. Relatórios datados podem descrever versões anteriores.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Estrutura
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+| Caminho | Conteúdo |
+| --- | --- |
+| `app/Application/` | Casos de uso, actions, DTOs e serviços de aplicação por módulo. |
+| `app/Domains/` | Código de domínio, enums, regras e value objects. |
+| `app/Infrastructure/` | Implementações de infraestrutura e integrações. |
+| `app/Http/`, `app/Livewire/`, `app/Models/` | Controllers, componentes e modelos Eloquent. |
+| `app/Actions/`, `app/Services/` | Actions e serviços existentes; confirmar o caminho oficial de cada módulo antes de acrescentar código. |
+| `resources/`, `public/`, `routes/` | Views, fontes da interface, ficheiros públicos e rotas. |
+| `database/` | Migrations, factories e seeders. |
+| `tests/` | Testes e runners com preparação específica de ambiente. |
+| `docs/` | Documentação técnica, relatórios e propostas. |
+| `reports/` | Templates e artefactos Jasper. |
+| `scripts/`, `tools/` | Auditorias, previews, verificações e utilitários; rever antes de executar. |
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+As pastas `backup_antigo/`, `html/`, `latex/` e `ocean_system/` aguardam inventário de utilização. A sua presença não significa que possam ser removidas. A reorganização será incremental, preservando rotas e compatibilidade.
 
-## Laravel Sponsors
+## Preparação local
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+1. Disponibilizar PHP compatível, Composer, Node.js/npm e MySQL/MariaDB. Confirmar as extensões exigidas pelo Composer.
+2. Preparar um `.env` local com configuração própria do ambiente. Este checkout não inclui `.env.example`; os scripts padrão de criação do Laravel não fornecem aqui um exemplo válido. Não versionar credenciais.
+3. Rever os scripts de instalação do Composer e instalar dependências com `composer install` e `npm ci`. O Composer executa a descoberta de packages.
+4. Num ambiente novo, gerar a chave com `php artisan key:generate`. Preservar a chave de ambientes existentes.
+5. Rever o schema e as migrations necessárias antes de aplicar alterações ao banco; instalar dependências não prepara os dados de negócio.
+6. Iniciar o servidor local com `php artisan serve` e os assets com `npm run dev`. Para gerar assets de distribuição, usar `npm run build`.
 
-### Premium Partners
+Filas, storage e integrações exigem configuração própria. Consultar a sequência de homologação no plano da V1.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+## Verificação
 
-## Contributing
+Antes de executar testes, rever os ficheiros escolhidos e confirmar uma base de testes isolada. `tests/run-isolated.php` exige `.env` com `APP_ENV=testing` e `DB_DATABASE=logigate_testing`; carrega as credenciais apenas no processo. O runner valida o ambiente, mas não garante que um teste seja não destrutivo.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Exemplo, depois de rever o teste e preparar o ambiente:
 
-## Code of Conduct
+```powershell
+php tests/run-isolated.php tests/Unit/ActiveTenantContextTest.php
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+O modo `--v1-sandbox` depende de um clone já preparado e de `tests/.v1-sandbox.json` válido. Outros runners têm pré-condições próprias. Os [resultados de 05/10/2026](docs/resultados-testes-v1-2026-10-05.md) são históricos e não constituem uma execução actual.
 
-## Security Vulnerabilities
+## Manutenção
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Limitar dados de negócio à empresa activa e manter as verificações de autorização.
+- Seguir `app/Application/Processo/` para novos fluxos de Processo, conforme o guia de UI.
+- Refactorizar um módulo de cada vez, com testes relevantes e preservação das alterações locais existentes.
+- Rever as restrições dos módulos protegidos nas instruções de desenvolvimento antes de os alterar.
+- Actualizar documentação com evidência, distinguindo código existente, validação executada e prontidão de produção.

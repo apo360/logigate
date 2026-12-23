@@ -77,6 +77,7 @@ class User extends Authenticatable implements Auditable
             'is_blocked' => 'boolean',
             'password_changed' => 'boolean',
             'last_change_password' => 'datetime',
+            'honga_disabled_at' => 'datetime',
         ];
     }
 

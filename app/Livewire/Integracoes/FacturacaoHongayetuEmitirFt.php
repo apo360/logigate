@@ -5,12 +5,11 @@ namespace App\Livewire\Integracoes;
 use App\Application\FacturacaoIntegracao\Actions\EmitirFacturaExternaAction;
 use App\Application\FacturacaoIntegracao\DTOs\EmitirFacturaExternaDTO;
 use App\Application\FacturacaoIntegracao\DTOs\EmitirFacturaLinhaDTO;
-use App\Application\Licenciamento\Support\LicenciamentoFormSupport;
 use App\Domains\FacturacaoIntegracao\Enums\MetodoPagamentoHongayetuEnum;
+use App\Domains\FacturacaoIntegracao\Enums\TipoDocumentoHongayetuEnum;
 use App\Domains\Integracoes\Enums\EstadoIntegracaoEnum;
 use App\Domains\Integracoes\Enums\ProvedorIntegracaoEnum;
 use App\Domains\Integracoes\Enums\TipoIntegracaoEnum;
-use App\Domains\FacturacaoIntegracao\Enums\TipoDocumentoHongayetuEnum;
 use App\Models\Customer;
 use App\Models\Empresa;
 use App\Models\EmpresaIntegracao;
@@ -25,6 +24,7 @@ use Throwable;
 class FacturacaoHongayetuEmitirFt extends Component
 {
     public ?Empresa $empresa = null;
+
     // customer_id, licenciamento_id e processo_id vindo da URL
     public ?int $customerId = null;
 
@@ -98,8 +98,9 @@ class FacturacaoHongayetuEmitirFt extends Component
 
     public function adicionarClienteNaLista($clienteId, $nome = null)
     {
-        $this->clientes = app(LicenciamentoFormSupport::class)->options($this->empresa())['clientes'];
-        $this->customerId = $clienteId;
+        $this->clientes = $this->loadClientes()->all();
+        $this->customerId = (int) $clienteId;
+        $this->updatedFormCustomerId($clienteId);
         $this->dispatch('fecharModalCliente');
     }
 
@@ -162,6 +163,7 @@ class FacturacaoHongayetuEmitirFt extends Component
         if (! $tipo) {
             $this->form['metodo_pagamento']['tipo'] = '';
             $this->showMetodoPagamentoSection = false;
+
             return;
         }
 
@@ -181,6 +183,7 @@ class FacturacaoHongayetuEmitirFt extends Component
         if ($customerId <= 0) {
             $this->form['customer_id'] = '';
             $this->resetCustomerFields();
+
             return;
         }
 
@@ -189,6 +192,7 @@ class FacturacaoHongayetuEmitirFt extends Component
         if (! $customer) {
             $this->form['customer_id'] = '';
             $this->resetCustomerFields();
+
             return;
         }
 
@@ -256,6 +260,7 @@ class FacturacaoHongayetuEmitirFt extends Component
         $this->form['linhas'][$index]['codigo'] = $item['code'] ?? '';
         $this->form['linhas'][$index]['descricao'] = $item['name'];
         $this->form['linhas'][$index]['preco'] = $item['price'];
+        $this->form['linhas'][$index]['taxa'] = $item['taxa'];
         $this->form['linhas'][$index]['external_artigo_id'] = $item['external_artigo_id'] ?? '';
     }
 
@@ -286,6 +291,7 @@ class FacturacaoHongayetuEmitirFt extends Component
 
         if (! $customer) {
             $this->addError('form.customer_id', 'O cliente seleccionado não pertence à empresa actual.');
+
             return;
         }
 
@@ -360,6 +366,7 @@ class FacturacaoHongayetuEmitirFt extends Component
             'form.linhas.*.descricao' => ['required', 'string', 'max:255'],
             'form.linhas.*.quantidade' => ['required', 'numeric', 'min:0.0001'],
             'form.linhas.*.preco' => ['required', 'numeric', 'min:0'],
+            'form.linhas.*.taxa' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'form.linhas.*.desconto' => ['nullable', 'numeric', 'min:0'],
         ];
     }
@@ -383,7 +390,7 @@ class FacturacaoHongayetuEmitirFt extends Component
     private function loadProdutosServicos(): Collection
     {
         return Produto::query()
-            ->with('price')
+            ->with(['price.taxa', 'externalMappings' => fn ($q) => $q->where('empresa_id', $this->empresa->id)->where('empresa_integracao_id', $this->integracao->id)->where('provider', 'hongayetu_facturacao')])
             ->where('empresa_id', $this->empresa->id)
             ->orderBy('ProductDescription')
             ->limit(300)
@@ -392,14 +399,15 @@ class FacturacaoHongayetuEmitirFt extends Component
                 $type = $this->produtoType($produto);
 
                 return [
-                    'value' => 'product:' . $produto->id,
+                    'value' => 'product:'.$produto->id,
                     'type' => $type,
                     'id' => $produto->id,
                     'code' => $produto->ProductCode ?: $produto->ProductNumberCode,
                     'name' => $produto->ProductDescription,
-                    'price' => (float) ($produto->price?->venda ?? 0),
+                    'price' => (float) ($produto->price?->venda_sem_iva ?? 0),
+                    'taxa' => (float) ($produto->price?->taxa?->TaxPercentage ?? 0),
                     'category' => $type === 'service' ? 'Serviço' : 'Produto',
-                    'external_artigo_id' => is_numeric($produto->ProductNumberCode) ? (string) $produto->ProductNumberCode : '',
+                    'external_artigo_id' => (string) ($produto->externalMappings->first()?->external_product_id ?? ''),
                 ];
             });
     }
@@ -429,7 +437,7 @@ class FacturacaoHongayetuEmitirFt extends Component
     }
 
     /**
-     * @param array<int, array<string, mixed>> $lines
+     * @param  array<int, array<string, mixed>>  $lines
      * @return array<int, EmitirFacturaLinhaDTO>
      */
     private function lineDtos(array $lines): array
@@ -441,7 +449,7 @@ class FacturacaoHongayetuEmitirFt extends Component
                 quantity: (float) $line['quantidade'],
                 unitPrice: (float) $line['preco'],
                 discountAmount: (float) ($line['desconto'] ?? 0),
-                taxPercentage: 0,
+                taxPercentage: (float) ($line['taxa'] ?? 0),
                 productId: ($line['local_type'] ?? null) === 'product' ? (int) ($line['local_id'] ?? 0) ?: null : null,
                 type: ($line['local_type'] ?? null) === 'product' ? 'product' : 'service',
             ))
@@ -460,6 +468,7 @@ class FacturacaoHongayetuEmitirFt extends Component
             'quantidade' => 1,
             'preco' => 0,
             'desconto' => 0,
+            'taxa' => 0,
         ];
     }
 
@@ -479,11 +488,13 @@ class FacturacaoHongayetuEmitirFt extends Component
 
         if ($option === 'especifica') {
             $this->form['data_expiracao'] = $this->form['data_vencimento_especifica'] ?: '';
+
             return;
         }
 
         if (! is_numeric($option)) {
             $this->form['data_expiracao'] = '';
+
             return;
         }
 
@@ -520,7 +531,7 @@ class FacturacaoHongayetuEmitirFt extends Component
         $price = max(0, (float) ($line['preco'] ?? 0));
         $discount = max(0, (float) ($line['desconto'] ?? 0));
 
-        return max(0, ($quantity * $price) - $discount);
+        return round(max(0, ($quantity * $price) - $discount) * (1 + (float) ($line['taxa'] ?? 0) / 100), 2);
     }
 
     public function subtotal(): float

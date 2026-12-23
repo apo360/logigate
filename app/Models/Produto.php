@@ -3,15 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Produto extends Model
 {
-    use HasFactory, BelongsToTenant;
+    use BelongsToTenant, HasFactory;
 
-    protected $table = "produtos";
+    protected $table = 'produtos';
 
     /**
      * Atributos que podem ser preenchidos em massa
@@ -39,21 +38,24 @@ class Produto extends Model
     /**
      * Relacionamento com ProductGroup (Grupos de Produtos)
      */
-    public function grupo(){
+    public function grupo()
+    {
         return $this->belongsTo(ProductGroup::class, 'ProductGroup');
     }
 
     /**
      * Relacionamento com ProductType (Tipos de Produtos)
      */
-    public function tipo(){
+    public function tipo()
+    {
         return $this->belongsTo(ProductType::class, 'ProductType', 'code');
     }
 
     /**
      * Relacionamento com Empresa (Empresa proprietária do produto)
      */
-    public function empresa(){
+    public function empresa()
+    {
         return $this->belongsTo(Empresa::class, 'empresa_id');
     }
 
@@ -62,7 +64,17 @@ class Produto extends Model
      */
     public function price()
     {
-        return $this->hasOne(ProductPrice::class, 'fk_product')->latest();
+        return $this->hasOne(ProductPrice::class, 'fk_product')->latest('created_at')->orderByDesc('id');
+    }
+
+    public function salesLines()
+    {
+        return $this->hasMany(SalesLine::class, 'productID');
+    }
+
+    public function externalMappings()
+    {
+        return $this->hasMany(ExternalProductMapping::class, 'produto_id');
     }
 
     /**

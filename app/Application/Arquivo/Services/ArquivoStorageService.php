@@ -94,7 +94,10 @@ class ArquivoStorageService
         }
 
         try {
-            $rootExists = $root ? Storage::disk($this->disk())->exists($root) : false;
+            // S3 folders are prefixes, not objects without a trailing slash.
+            // Also perform a real request when no company was supplied.
+            $directoryExists = Storage::disk($this->disk())->directoryExists($root ?? '');
+            $rootExists = $root !== null && $directoryExists;
 
             return new StorageStatusDTO(
                 configured: true,
@@ -122,9 +125,36 @@ class ArquivoStorageService
                 region: $this->region(),
                 rootPath: $root,
                 checkedAt: now()->format('d/m/Y H:i'),
-                message: 'Falha ao verificar ligação S3: ' . $exception->getMessage(),
+                message: $this->connectionFailureMessage($exception),
             );
         }
+    }
+
+    private function connectionFailureMessage(\Throwable $exception): string
+    {
+        for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
+            if ($cause instanceof \Aws\Exception\AwsException) {
+                $message = match ($cause->getAwsErrorCode()) {
+                    'InvalidAccessKeyId' => 'A chave de acesso S3 configurada não é reconhecida. Actualize as credenciais no ambiente.',
+                    'SignatureDoesNotMatch', 'InvalidToken', 'ExpiredToken', 'TokenRefreshRequired' => 'As credenciais S3 são inválidas ou expiraram. Verifique a chave, o segredo e o token de sessão.',
+                    'AccessDenied', 'AllAccessDisabled' => 'Acesso ao S3 negado. Verifique as permissões de listagem para a pasta desta empresa.',
+                    'NoSuchBucket' => 'O bucket S3 configurado não existe. Verifique o nome no ambiente.',
+                    'PermanentRedirect', 'AuthorizationHeaderMalformed', 'IllegalLocationConstraintException' => 'A região ou o endpoint S3 não corresponde ao bucket configurado.',
+                    default => null,
+                };
+                if ($message !== null) {
+                    return 'Falha ao verificar ligação S3: '.$message;
+                }
+            }
+
+            if ($cause instanceof \GuzzleHttp\Exception\RequestException || $cause instanceof \GuzzleHttp\Exception\ConnectException) {
+                if (($cause->getHandlerContext()['errno'] ?? null) === 60) {
+                    return 'Falha ao verificar ligação S3: O PHP não conseguiu validar o certificado HTTPS. Configure os certificados CA do servidor.';
+                }
+            }
+        }
+
+        return 'Falha ao verificar ligação S3. Verifique as credenciais, as permissões, a região e a ligação de rede do servidor.';
     }
 
     public function configurationStatus(?Empresa $empresa = null): StorageStatusDTO

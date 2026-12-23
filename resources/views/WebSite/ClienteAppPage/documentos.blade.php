@@ -1,89 +1,15 @@
-<!DOCTYPE html>
-<html lang="pt">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
-    <title>Logigate | Documentos</title>
-</head>
-<body>
-    <h1>Documentos</h1>
-    <p>{{ $customer->CompanyName ?? $portal->username ?? 'Cliente' }}</p>
-
-    @if(session('status'))
-        <p>{{ session('status') }}</p>
-    @endif
-
-    <p><a href="{{ route('cliente.portal.dashboard') }}">Voltar ao painel</a></p>
-
-    <h2>Enviar Documento</h2>
-    <form action="{{ route('cliente.portal.documentos.upload') }}" method="POST" enctype="multipart/form-data">
-        @csrf
-
-        <p>
-            <label for="documento">Ficheiro</label><br>
-            <input id="documento" type="file" name="documento" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
-            @error('documento') <br><small>{{ $message }}</small> @enderror
-        </p>
-
-        <p>
-            <label for="categoria">Categoria</label><br>
-            <select id="categoria" name="categoria">
-                <option value="documentos">Geral</option>
-                <option value="documentos_identificacao">BI / Identificação</option>
-                <option value="contratos">Procuração / Contrato</option>
-                <option value="comprovativos">Comprovativo</option>
-                <option value="recibos">Documento fiscal</option>
-                <option value="outros">Outro</option>
-            </select>
-            @error('categoria') <br><small>{{ $message }}</small> @enderror
-        </p>
-
-        <p>
-            <label for="observacao">Observação</label><br>
-            <textarea id="observacao" name="observacao" rows="3" maxlength="500"></textarea>
-            @error('observacao') <br><small>{{ $message }}</small> @enderror
-        </p>
-
-        <button type="submit">Enviar Documento</button>
+@extends('WebSite.ClienteAppPage.layout')
+@section('title', 'Documentos')
+@section('content')
+<div class="page-heading"><div><p class="eyebrow">O SEU ARQUIVO</p><h1>Documentos</h1><p>Consulte os ficheiros partilhados consigo ou envie um documento à sua empresa.</p></div><span class="count-pill">{{ $documentos->total() }} {{ $documentos->total() === 1 ? 'documento' : 'documentos' }}</span></div>
+<section class="panel"><div class="panel-heading"><div><h2>Documentos partilhados</h2><p>Documentos do cliente e dos processos associados ao seu acesso.</p></div></div>@include('WebSite.ClienteAppPage.partials.documentos-list', ['showProcessLink' => true])@include('WebSite.ClienteAppPage.partials.pagination', ['paginator' => $documentos, 'label' => 'documentos'])</section>
+<section class="panel upload-panel"><div class="panel-heading"><div><h2>Enviar documento</h2><p>O ficheiro será enviado para a sua ficha de cliente para análise da empresa.</p></div></div>
+    @if($errors->any())<div class="notice notice-error" role="alert"><strong>Verifique os campos indicados.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+    <form class="upload-form" method="POST" action="{{ route('cliente.portal.documentos.upload') }}" enctype="multipart/form-data">@csrf
+        <div><label for="documento">Ficheiro</label><input type="file" id="documento" name="documento" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" required aria-describedby="file-help"><small class="field-help" id="file-help">PDF, JPG, PNG, Word ou Excel · Máximo 10 MB.</small></div>
+        <div><label for="categoria">Categoria</label><select id="categoria" name="categoria">@foreach(['documentos' => 'Geral', 'documentos_identificacao' => 'Identificação', 'contratos' => 'Procuração / Contrato', 'comprovativos' => 'Comprovativo', 'recibos' => 'Documento fiscal', 'outros' => 'Outro'] as $value => $label)<option value="{{ $value }}" @selected(old('categoria', 'documentos') === $value)>{{ $label }}</option>@endforeach</select></div>
+        <div class="upload-observation"><label for="observacao">Observação <span class="optional">(opcional)</span></label><textarea id="observacao" name="observacao" rows="3" maxlength="500">{{ old('observacao') }}</textarea></div>
+        <div class="upload-observation"><button class="button button-primary" type="submit">Enviar documento @include('WebSite.ClienteAppPage.partials.icon', ['icon' => 'arrow'])</button></div>
     </form>
-
-    @if($documentos->isNotEmpty())
-        <h2>Meus Documentos</h2>
-        <table border="1" cellpadding="8" cellspacing="0">
-            <thead>
-                <tr>
-                    <th>Nome</th>
-                    <th>Categoria</th>
-                    <th>Tipo</th>
-                    <th>Estado</th>
-                    <th>Data</th>
-                    <th>Acção</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($documentos as $documento)
-                    <tr>
-                        <td>{{ $documento->nome_original }}</td>
-                        <td>{{ $documento->categoria }}</td>
-                        <td>{{ strtoupper($documento->extension ?: '-') }}</td>
-                        <td>{{ $documento->status ?? 'activo' }}</td>
-                        <td>{{ optional($documento->created_at)->format('d/m/Y H:i') }}</td>
-                        <td>
-                            <a href="{{ route('cliente.portal.documentos.download', $documento->id) }}">Download</a>
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @else
-        <p>Nenhum documento disponível no portal.</p>
-    @endif
-
-    <form action="{{ route('cliente.portal.logout') }}" method="POST">
-        @csrf
-        <button type="submit">Sair</button>
-    </form>
-</body>
-</html>
+</section>
+@endsection

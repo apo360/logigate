@@ -3,102 +3,91 @@
 <jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="nota_despesa" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="040f612d-122b-4f92-b072-531720a0e313">
 	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="LogigateRemote"/>
 	<property name="com.jaspersoft.studio.data.sql.tables" value=""/>
-	<parameter name="Empresa" class="java.lang.String"/>
-	<parameter name="Designacao" class="java.lang.String"/>
-	<parameter name="Cedula" class="java.lang.String"/>
-	<parameter name="NIF" class="java.lang.String"/>
-	<parameter name="Cliente" class="java.lang.String"/>
-	<parameter name="Ref_Cliente" class="java.lang.String"/>
-	<parameter name="Cli_NIF" class="java.lang.String"/>
-	<parameter name="NrProcesso" class="java.lang.String"/>
-	<parameter name="ContaDespacho" class="java.lang.String"/>
-	<parameter name="Cambio" class="java.lang.Float"/>
-	<parameter name="ValorAduaneiro" class="java.lang.String"/>
-	<parameter name="Fob_total" class="java.lang.String"/>
-	<parameter name="Moeda" class="java.lang.String"/>
-	<parameter name="NrDU" class="java.lang.String"/>
-	<parameter name="N_Dar" class="java.lang.String"/>
-	<parameter name="DataAbertura" class="java.util.Date"/>
-	<parameter name="P_user" class="java.lang.String"/>
-	<parameter name="Provincia" class="java.lang.String"/>
-	<parameter name="Endereco_completo" class="java.lang.String"/>
-	<parameter name="MarcaFiscal" class="java.lang.String"/>
-	<parameter name="BLC_Porte" class="java.lang.String"/>
-	<parameter name="Pais_origem" class="java.lang.String"/>
-	<parameter name="Pais_destino" class="java.lang.String"/>
-	<parameter name="DataChegada" class="java.util.Date"/>
-	<parameter name="TipoTransporte" class="java.lang.String"/>
-	<parameter name="registo_transporte" class="java.lang.String"/>
-	<parameter name="nacionalidade_transporte" class="java.lang.String"/>
-	<parameter name="direitos" class="java.lang.Float"/>
-	<parameter name="emolumentos" class="java.lang.Float"/>
-	<parameter name="porto" class="java.lang.Float"/>
-	<parameter name="terminal" class="java.lang.Float"/>
-	<parameter name="lmc" class="java.lang.Float"/>
-	<parameter name="navegacao" class="java.lang.Float"/>
-	<parameter name="inerentes" class="java.lang.Float"/>
-	<parameter name="frete" class="java.lang.Float"/>
-	<parameter name="carga_descarga" class="java.lang.Float"/>
-	<parameter name="deslocacao" class="java.lang.Float"/>
-	<parameter name="selos" class="java.lang.Float"/>
-	<parameter name="iva_aduaneiro" class="java.lang.Float"/>
-	<parameter name="iec" class="java.lang.Float"/>
-	<parameter name="impostoEstatistico" class="java.lang.Float"/>
-	<parameter name="juros_mora" class="java.lang.Float"/>
-	<parameter name="caucao" class="java.lang.Float"/>
-	<parameter name="honorario" class="java.lang.Float"/>
-	<parameter name="honorario_iva" class="java.lang.Float"/>
-	<parameter name="orgaos_ofiais" class="java.lang.Float"/>
-	<parameter name="guia_fiscal" class="java.lang.Float"/>
-	<parameter name="logotipo" class="java.lang.String"/>
-	<parameter name="ProcessoID" class="java.lang.Integer"/>
-	<queryString>
-		<![CDATA[SELECT `Descricao`,
-		`NCM_HS`,
-		`NCM_HS_Numero`,
-		`Quantidade`,
-		`Qualificacao`,
-		`Peso`
-	FROM logigatedb.mercadorias
-	WHERE 
-		`Fk_Importacao` =  $P!{ProcessoID}]]>
-	</queryString>
+
+<queryString language="xPath"><![CDATA[/report/items/item]]></queryString>
+	<field name="Empresa" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Empresa]]></fieldDescription></field>
+	<field name="Designacao" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Designacao]]></fieldDescription></field>
+	<field name="Cedula" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Cedula]]></fieldDescription></field>
+	<field name="NIF" class="java.lang.String"><fieldDescription><![CDATA[/report/header/NIF]]></fieldDescription></field>
+	<field name="Cliente" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Cliente]]></fieldDescription></field>
+	<field name="Ref_Cliente" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Ref_Cliente]]></fieldDescription></field>
+	<field name="Cli_NIF" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Cli_NIF]]></fieldDescription></field>
+	<field name="NrProcesso" class="java.lang.String"><fieldDescription><![CDATA[/report/header/NrProcesso]]></fieldDescription></field>
+	<field name="ContaDespacho" class="java.lang.String"><fieldDescription><![CDATA[/report/header/ContaDespacho]]></fieldDescription></field>
+	<field name="Cambio" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/Cambio]]></fieldDescription></field>
+	<field name="ValorAduaneiro" class="java.lang.String"><fieldDescription><![CDATA[/report/header/ValorAduaneiro]]></fieldDescription></field>
+	<field name="Fob_total" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Fob_total]]></fieldDescription></field>
+	<field name="Moeda" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Moeda]]></fieldDescription></field>
+	<field name="NrDU" class="java.lang.String"><fieldDescription><![CDATA[/report/header/NrDU]]></fieldDescription></field>
+	<field name="N_Dar" class="java.lang.String"><fieldDescription><![CDATA[/report/header/N_Dar]]></fieldDescription></field>
+	<field name="DataAbertura" class="java.lang.String"><fieldDescription><![CDATA[/report/header/DataAbertura]]></fieldDescription></field>
+	<field name="P_user" class="java.lang.String"><fieldDescription><![CDATA[/report/header/P_user]]></fieldDescription></field>
+	<field name="Provincia" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Provincia]]></fieldDescription></field>
+	<field name="Endereco_completo" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Endereco_completo]]></fieldDescription></field>
+	<field name="MarcaFiscal" class="java.lang.String"><fieldDescription><![CDATA[/report/header/MarcaFiscal]]></fieldDescription></field>
+	<field name="BLC_Porte" class="java.lang.String"><fieldDescription><![CDATA[/report/header/BLC_Porte]]></fieldDescription></field>
+	<field name="Pais_origem" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Pais_origem]]></fieldDescription></field>
+	<field name="Pais_destino" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Pais_destino]]></fieldDescription></field>
+	<field name="DataChegada" class="java.lang.String"><fieldDescription><![CDATA[/report/header/DataChegada]]></fieldDescription></field>
+	<field name="TipoTransporte" class="java.lang.String"><fieldDescription><![CDATA[/report/header/TipoTransporte]]></fieldDescription></field>
+	<field name="registo_transporte" class="java.lang.String"><fieldDescription><![CDATA[/report/header/registo_transporte]]></fieldDescription></field>
+	<field name="nacionalidade_transporte" class="java.lang.String"><fieldDescription><![CDATA[/report/header/nacionalidade_transporte]]></fieldDescription></field>
+	<field name="direitos" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/direitos]]></fieldDescription></field>
+	<field name="emolumentos" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/emolumentos]]></fieldDescription></field>
+	<field name="porto" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/porto]]></fieldDescription></field>
+	<field name="terminal" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/terminal]]></fieldDescription></field>
+	<field name="lmc" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/lmc]]></fieldDescription></field>
+	<field name="navegacao" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/navegacao]]></fieldDescription></field>
+	<field name="inerentes" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/inerentes]]></fieldDescription></field>
+	<field name="frete" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/frete]]></fieldDescription></field>
+	<field name="carga_descarga" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/carga_descarga]]></fieldDescription></field>
+	<field name="deslocacao" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/deslocacao]]></fieldDescription></field>
+	<field name="selos" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/selos]]></fieldDescription></field>
+	<field name="iva_aduaneiro" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/iva_aduaneiro]]></fieldDescription></field>
+	<field name="iec" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/iec]]></fieldDescription></field>
+	<field name="impostoEstatistico" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/impostoEstatistico]]></fieldDescription></field>
+	<field name="juros_mora" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/juros_mora]]></fieldDescription></field>
+	<field name="caucao" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/caucao]]></fieldDescription></field>
+	<field name="honorario" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/honorario]]></fieldDescription></field>
+	<field name="honorario_iva" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/honorario_iva]]></fieldDescription></field>
+	<field name="orgaos_ofiais" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/orgaos_ofiais]]></fieldDescription></field>
+	<field name="guia_fiscal" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/guia_fiscal]]></fieldDescription></field>
+	<field name="logotipo" class="java.lang.String"><fieldDescription><![CDATA[/report/header/logotipo]]></fieldDescription></field>
+	<field name="ProcessoID" class="java.lang.Integer"><fieldDescription><![CDATA[/report/header/ProcessoID]]></fieldDescription></field>
 	<field name="Descricao" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Descricao"/>
 		<property name="com.jaspersoft.studio.field.label" value="Descricao"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-	</field>
+	<fieldDescription><![CDATA[Descricao]]></fieldDescription></field>
 	<field name="NCM_HS" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="NCM_HS"/>
 		<property name="com.jaspersoft.studio.field.label" value="NCM_HS"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-	</field>
+	<fieldDescription><![CDATA[NCM_HS]]></fieldDescription></field>
 	<field name="NCM_HS_Numero" class="java.lang.Long">
 		<property name="com.jaspersoft.studio.field.name" value="NCM_HS_Numero"/>
 		<property name="com.jaspersoft.studio.field.label" value="NCM_HS_Numero"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-	</field>
+	<fieldDescription><![CDATA[NCM_HS_Numero]]></fieldDescription></field>
 	<field name="Quantidade" class="java.lang.Integer">
 		<property name="com.jaspersoft.studio.field.name" value="Quantidade"/>
 		<property name="com.jaspersoft.studio.field.label" value="Quantidade"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-	</field>
+	<fieldDescription><![CDATA[Quantidade]]></fieldDescription></field>
 	<field name="Qualificacao" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Qualificacao"/>
 		<property name="com.jaspersoft.studio.field.label" value="Qualificacao"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-	</field>
+	<fieldDescription><![CDATA[Qualificacao]]></fieldDescription></field>
 	<field name="Peso" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.name" value="Peso"/>
 		<property name="com.jaspersoft.studio.field.label" value="Peso"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-	</field>
-	<variable name="TotalDespesa" class="java.lang.Float" calculation="Sum">
-		<variableExpression><![CDATA[$P{direitos}+$P{emolumentos}+$P{iva_aduaneiro}+$P{iec}+$P{impostoEstatistico}+$P{lmc}+$P{carga_descarga}+$P{selos}+$P{frete}+$P{terminal}+$P{porto}+$P{caucao}+$P{honorario}+$P{honorario_iva}+$P{deslocacao}+$P{inerentes}+$P{navegacao}]]></variableExpression>
-	</variable>
-	<variable name="total_moeda" class="java.lang.Float">
-		<variableExpression><![CDATA[$P{guia_fiscal}/$P{Cambio}]]></variableExpression>
-		<initialValueExpression><![CDATA[0.00]]></initialValueExpression>
+	<fieldDescription><![CDATA[Peso]]></fieldDescription></field>
+	<field name="multas" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/multas]]></fieldDescription></field>
+	<variable name="total_moeda" class="java.math.BigDecimal">
+		<variableExpression><![CDATA[$F{Cambio} != null && $F{Cambio}.signum() > 0 ? $F{guia_fiscal}.divide($F{Cambio}, 2, java.math.RoundingMode.HALF_UP) : null]]></variableExpression>
+		<initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
 	</variable>
 	<background>
 		<band splitType="Stretch"/>
@@ -152,7 +141,7 @@
 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
 				</reportElement>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{Designacao}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{Designacao}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="80" y="47" width="160" height="16" uuid="268a748c-78f1-4145-8b9b-6664bff6b8e8">
@@ -160,7 +149,7 @@
 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
 				</reportElement>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{Cedula}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{Cedula}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="80" y="63" width="160" height="16" uuid="46921a6a-97d9-45cc-ad81-13e7e3d8dc38">
@@ -168,7 +157,7 @@
 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
 				</reportElement>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{NIF}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{NIF}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="80" y="14" width="160" height="16" uuid="9ea417c9-42ef-4d29-a0c8-2d923e819d39">
@@ -178,7 +167,7 @@
 				<textElement verticalAlignment="Middle">
 					<font isBold="true"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{Empresa}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{Empresa}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="288" y="31" width="83" height="18" uuid="98fa5c44-e66e-47ee-bd1c-cd5f8771745f">
@@ -186,7 +175,7 @@
 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
 				</reportElement>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{NrDU}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{NrDU}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="288" y="50" width="83" height="18" uuid="70f99d5f-b69b-4a2d-a82e-a7c8c5e81356">
@@ -194,7 +183,7 @@
 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
 				</reportElement>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{N_Dar}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{N_Dar}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="299" y="69" width="71" height="16" uuid="d7a2303a-b844-4e00-9860-d76436559dd6">
@@ -202,23 +191,23 @@
 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
 				</reportElement>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{DataAbertura}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{DataAbertura}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="415" y="30" width="139" height="20" uuid="5145720f-3c21-453f-9ef8-474493a1f0d5"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{NrProcesso}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{NrProcesso}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="415" y="68" width="139" height="20" uuid="f4af6cc6-e537-419f-869f-439e6130d272">
 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
 				</reportElement>
 				<textElement textAlignment="Right" verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{ContaDespacho}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{ContaDespacho}]]></textFieldExpression>
 			</textField>
-			<image>
+			<image onErrorType="Blank">
 				<reportElement x="1" y="11" width="79" height="68" uuid="a8033204-31e2-4bbb-9bc3-61d46dd53b56"/>
-				<imageExpression><![CDATA[$P{logotipo}]]></imageExpression>
+				<imageExpression><![CDATA[$F{logotipo}]]></imageExpression>
 			</image>
 		</band>
 	</title>
@@ -246,23 +235,23 @@
 				</box>
 				<textField>
 					<reportElement x="0" y="6" width="120" height="18" uuid="f68c4e59-7a5d-4107-83c3-2b4a7276e09c"/>
-					<textFieldExpression><![CDATA["Moeda Cambial ("+$P{Moeda}+ "):"]]></textFieldExpression>
+					<textFieldExpression><![CDATA["Moeda Cambial ("+$F{Moeda}+ "):"]]></textFieldExpression>
 				</textField>
 				<textField>
 					<reportElement x="0" y="23" width="120" height="18" uuid="7e070de6-3e5a-4e66-b618-9230dd31065b"/>
-					<textFieldExpression><![CDATA["Valor Cambial    ("+$P{Moeda}+ "):"]]></textFieldExpression>
+					<textFieldExpression><![CDATA["Valor Cambial    ("+$F{Moeda}+ "):"]]></textFieldExpression>
 				</textField>
 				<textField pattern="#,##0.00#;#,##0.00#-">
 					<reportElement x="121" y="6" width="119" height="17" uuid="1687daa1-319d-4cb5-ba82-a818fefeb0b5"/>
-					<textFieldExpression><![CDATA[$P{Cambio}]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$F{Cambio}]]></textFieldExpression>
 				</textField>
 				<textField pattern="#,##0.00#;#,##0.00#-">
 					<reportElement x="121" y="42" width="119" height="18" uuid="0ea76ec7-054e-4f4b-8c8d-f5c1a1b4c9e7"/>
-					<textFieldExpression><![CDATA[$P{ValorAduaneiro}]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$F{ValorAduaneiro}]]></textFieldExpression>
 				</textField>
 				<textField pattern="#,##0.00#;#,##0.00#-">
 					<reportElement x="121" y="24" width="119" height="17" uuid="f3b308d2-2187-4c23-9613-bd3181eb6353"/>
-					<textFieldExpression><![CDATA[$P{Fob_total}]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$F{Fob_total}]]></textFieldExpression>
 				</textField>
 			</frame>
 			<staticText>
@@ -295,19 +284,19 @@
 				<textField>
 					<reportElement x="60" y="23" width="211" height="18" uuid="affb65f5-3d60-45c9-9b31-5535b94654de"/>
 					<textElement verticalAlignment="Middle"/>
-					<textFieldExpression><![CDATA[$P{Ref_Cliente}]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$F{Ref_Cliente}]]></textFieldExpression>
 				</textField>
 				<textField>
 					<reportElement x="60" y="6" width="231" height="15" uuid="a9450c7c-f223-40e2-aeb7-e18a3698e719"/>
 					<textElement>
 						<font isBold="true"/>
 					</textElement>
-					<textFieldExpression><![CDATA[$P{Cliente}]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$F{Cliente}]]></textFieldExpression>
 				</textField>
 			</frame>
 			<textField>
 				<reportElement x="321" y="63" width="211" height="16" uuid="6d5247db-5e70-46d8-8e8e-be7e532bdd7d"/>
-				<textFieldExpression><![CDATA[$P{Cli_NIF}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{Cli_NIF}]]></textFieldExpression>
 			</textField>
 			<line>
 				<reportElement x="0" y="121" width="554" height="1" uuid="c2c845b3-8df0-4a4e-9092-6d5608411713"/>
@@ -353,32 +342,32 @@
 			<textField>
 				<reportElement x="40" y="123" width="74" height="20" uuid="feb5106f-2e59-4288-aa8d-95f8f9cce0d0"/>
 				<textElement verticalAlignment="Top"/>
-				<textFieldExpression><![CDATA[$P{TipoTransporte}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{TipoTransporte}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="190" y="123" width="90" height="20" uuid="8ed19916-2993-45e3-ad14-45ca69916e84"/>
 				<textElement verticalAlignment="Top"/>
-				<textFieldExpression><![CDATA[$P{registo_transporte}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{registo_transporte}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="356" y="123" width="138" height="20" uuid="200aaab6-9f81-4d38-9f39-e849f98074ae"/>
 				<textElement verticalAlignment="Top"/>
-				<textFieldExpression><![CDATA[$P{nacionalidade_transporte}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{nacionalidade_transporte}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="174" y="148" width="106" height="20" uuid="cf527e1d-2584-4b1d-90cd-4d25413d37f5"/>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{BLC_Porte}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{BLC_Porte}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="350" y="148" width="83" height="20" uuid="a37809a1-ca96-4109-8c2a-ff4aae956b70"/>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{MarcaFiscal}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{MarcaFiscal}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="480" y="148" width="74" height="20" uuid="e4fca2f7-6a85-4342-805f-f56c5838ae5b"/>
 				<textElement verticalAlignment="Middle"/>
-				<textFieldExpression><![CDATA[$P{DataChegada}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{DataChegada}]]></textFieldExpression>
 			</textField>
 		</band>
 	</pageHeader>
@@ -486,7 +475,7 @@
 	</columnHeader>
 	<detail>
 		<band height="19" splitType="Stretch">
-			<textField>
+			<textField isStretchWithOverflow="true">
 				<reportElement x="80" y="0" width="244" height="16" uuid="4531ff19-fb8c-4cbb-9048-e42f9fffc9e1">
 					<property name="com.jaspersoft.studio.spreadsheet.connectionID" value="81b78861-af80-4bcf-83e9-a04cc94d6829"/>
 					<property name="com.jaspersoft.studio.unit.height" value="px"/>
@@ -778,7 +767,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{direitos}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{direitos}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="160" y="21" width="110" height="20" uuid="15dd5a8f-82a5-4af6-9d85-9ba39c77e70f"/>
@@ -791,7 +780,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{emolumentos}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{emolumentos}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="160" y="41" width="110" height="20" uuid="c57d06d8-7983-4ac5-bc59-c3df0c390d40"/>
@@ -804,7 +793,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{iva_aduaneiro}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{iva_aduaneiro}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="160" y="61" width="110" height="20" uuid="c2ed484e-f6a4-4897-a18b-73ad9bbabf67"/>
@@ -817,7 +806,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{iec}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{iec}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="160" y="81" width="110" height="18" uuid="d38ffd5d-0e0b-4750-a241-7782cb6dba10"/>
@@ -830,7 +819,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{impostoEstatistico}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{impostoEstatistico}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="160" y="99" width="110" height="18" uuid="637fb78b-a758-4bb9-b8d7-b68e4ce50268"/>
@@ -843,7 +832,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{lmc}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{lmc}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="160" y="117" width="110" height="18" uuid="e856ec2a-a635-4d19-96c6-dd8de4532948"/>
@@ -856,7 +845,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{carga_descarga}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{carga_descarga}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="359" y="117" width="96" height="18" uuid="92d344a3-d7a5-48c2-a896-8ed27f31cc50"/>
@@ -869,7 +858,7 @@
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{honorario}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{honorario}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="483" y="117" width="71" height="18" uuid="186c1fee-3963-4eb3-adf4-fd32ea82989a"/>
@@ -882,7 +871,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{honorario_iva}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{honorario_iva}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="455" y="99" width="99" height="18" uuid="2c4343d8-4dc3-47ca-8025-8ad75edc99c4"/>
@@ -895,7 +884,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{deslocacao}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{deslocacao}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="455" y="81" width="99" height="18" uuid="c3552613-43ea-437f-8d4c-767efc968f52"/>
@@ -908,7 +897,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{inerentes}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{inerentes}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="455" y="63" width="99" height="18" uuid="e499031a-c254-4220-94e6-baf4a951911b"/>
@@ -921,7 +910,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{navegacao}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{navegacao}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="350" y="3" width="83" height="18" uuid="036a37ec-502c-4eb4-a68f-7348109c203c"/>
@@ -934,7 +923,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{selos}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{selos}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="350" y="21" width="83" height="18" uuid="f8281064-0645-4638-90f8-cc162d46d785"/>
@@ -947,7 +936,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{frete}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{frete}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="350" y="39" width="83" height="18" uuid="2520c764-26a1-4892-bf28-b85073817a69"/>
@@ -960,7 +949,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{terminal}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{terminal}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="490" y="39" width="64" height="18" uuid="cd369c09-7e83-4af9-b61e-05c14b9bc53c"/>
@@ -973,7 +962,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{porto}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{porto}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00#;#,##0.00#-">
 				<reportElement x="490" y="21" width="64" height="18" uuid="41061c67-a1fa-4132-83de-6ccbb9a1f2d1"/>
@@ -986,8 +975,38 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{caucao}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{caucao}]]></textFieldExpression>
 			</textField>
+		            <staticText>
+                <reportElement x="0" y="139" width="95" height="18"/>
+                <textElement verticalAlignment="Middle"><font size="8"/></textElement>
+                <text><![CDATA[Multas]]></text>
+            </staticText>
+            <textField pattern="#,##0.00" isBlankWhenNull="true">
+                <reportElement x="95" y="139" width="90" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{multas}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement x="185" y="139" width="95" height="18"/>
+                <textElement verticalAlignment="Middle"><font size="8"/></textElement>
+                <text><![CDATA[Juros de mora]]></text>
+            </staticText>
+            <textField pattern="#,##0.00" isBlankWhenNull="true">
+                <reportElement x="280" y="139" width="90" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{juros_mora}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement x="370" y="139" width="95" height="18"/>
+                <textElement verticalAlignment="Middle"><font size="8"/></textElement>
+                <text><![CDATA[Órgãos oficiais]]></text>
+            </staticText>
+            <textField pattern="#,##0.00" isBlankWhenNull="true">
+                <reportElement x="465" y="139" width="90" height="18"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{orgaos_ofiais}]]></textFieldExpression>
+            </textField>
 		</band>
 	</columnFooter>
 	<pageFooter>
@@ -1000,12 +1019,12 @@
 				<textElement verticalAlignment="Middle">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{Endereco_completo} + " / "+$P{Provincia}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{Endereco_completo} + " / "+$F{Provincia}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="0" y="120" width="159" height="20" uuid="900f9eb6-fa12-4a33-8e3e-b3257ed2c07b"/>
 				<textElement verticalAlignment="Top"/>
-				<textFieldExpression><![CDATA[$P{Provincia}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{Provincia}]]></textFieldExpression>
 			</textField>
 			<staticText>
 				<reportElement x="199" y="1" width="135" height="18" uuid="dada755f-bb71-464a-95b2-60edd962edbc"/>
@@ -1026,7 +1045,7 @@
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font fontName="SansSerif" size="8" isBold="true"/>
 				</textElement>
-				<textFieldExpression><![CDATA["Operador: "+$P{P_user}]]></textFieldExpression>
+				<textFieldExpression><![CDATA["Operador: "+$F{P_user}]]></textFieldExpression>
 			</textField>
 			<staticText>
 				<reportElement x="383" y="3" width="74" height="16" uuid="7912e054-087f-4b96-b282-9a374cc99964">
@@ -1047,7 +1066,7 @@
 				<textElement textAlignment="Right">
 					<font size="9"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{guia_fiscal}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{guia_fiscal}]]></textFieldExpression>
 			</textField>
 			<line>
 				<reportElement x="383" y="19" width="170" height="1" uuid="323175c3-ed70-47d1-9af2-723051835cdc"/>
@@ -1066,7 +1085,7 @@
 				<textElement verticalAlignment="Middle">
 					<font size="8" isItalic="true"/>
 				</textElement>
-				<textFieldExpression><![CDATA["Total ("+$P{Moeda}+ "):"]]></textFieldExpression>
+				<textFieldExpression><![CDATA["Total ("+$F{Moeda}+ "):"]]></textFieldExpression>
 			</textField>
 			<line>
 				<reportElement x="180" y="46" width="169" height="1" uuid="ce92782b-08f8-4e87-b219-e6357f9fd2f1"/>

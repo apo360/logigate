@@ -8,174 +8,131 @@
 	<subDataset name="ListaContasBancos" uuid="54b55bd0-c242-4147-804e-03e6afe9cf3a">
 		<property name="com.jaspersoft.studio.data.sql.tables" value=""/>
 		<property name="com.jaspersoft.studio.data.defaultdataadapter" value="LogigateRemote"/>
-		<parameter name="EmpresaID" class="java.lang.Integer"/>
-		<queryString language="SQL">
-			<![CDATA[SELECT code_banco,
-	iban,
-	conta,
-	empresa_id
-FROM logigatedb.empresa_banco
-WHERE 
-	 logigatedb.empresa_banco.empresa_id =  $P{EmpresaID}]]>
-		</queryString>
+		<queryString language="xPath"><![CDATA[/report/banks/bank]]></queryString>
 		<field name="code_banco" class="java.lang.String">
 			<property name="com.jaspersoft.studio.field.name" value="code_banco"/>
 			<property name="com.jaspersoft.studio.field.label" value="code_banco"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="empresa_banco"/>
-		</field>
+		<fieldDescription><![CDATA[code_banco]]></fieldDescription></field>
 		<field name="iban" class="java.lang.String">
 			<property name="com.jaspersoft.studio.field.name" value="iban"/>
 			<property name="com.jaspersoft.studio.field.label" value="iban"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="empresa_banco"/>
-		</field>
+		<fieldDescription><![CDATA[iban]]></fieldDescription></field>
 		<field name="conta" class="java.lang.String">
 			<property name="com.jaspersoft.studio.field.name" value="conta"/>
 			<property name="com.jaspersoft.studio.field.label" value="conta"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="empresa_banco"/>
-		</field>
+		<fieldDescription><![CDATA[conta]]></fieldDescription></field>
 		<field name="empresa_id" class="java.math.BigInteger">
 			<property name="com.jaspersoft.studio.field.name" value="empresa_id"/>
 			<property name="com.jaspersoft.studio.field.label" value="empresa_id"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="empresa_banco"/>
-		</field>
+		<fieldDescription><![CDATA[empresa_id]]></fieldDescription></field>
 	</subDataset>
-	<parameter name="ProcessoID" class="java.lang.Integer"/>
-	<parameter name="saldo" class="java.lang.Float"/>
-	<parameter name="saldoActual" class="java.lang.Float"/>
-	<parameter name="descricao" class="java.lang.String">
-	<parameter name="Logotipo" class="java.lang.String">
-		<parameterDescription><![CDATA[Descrição do Valor a Pagar]]></parameterDescription>
-	</parameter>
-	<queryString>
-		<![CDATA[SELECT emp.id as EmpresaID, emp.`Empresa`,
-	emp.`Designacao`,
-	emp.`Cedula`,
-	emp.`NIF`,
-	emp.`Logotipo`,
-	prov.`Nome` AS Provincia,
-	emp.`Endereco_completo`,
-	cli.`CompanyName` AS cliente,
-	ps.`RefCliente`,
-	ps.`NrProcesso`,
-	ps.`RefCliente` AS Ref,
-	ps.registo_transporte,
-	ps.`BLC_Porte`,
-	et.guia_fiscal,
-	ps.`ContaDespacho`,
-	ps.created_at AS "DataCambio",
-	ps.`Cambio`, ps.Moeda,
-	(et.guia_fiscal/ps.Cambio) as cif
-FROM logigatedb.processos AS ps
-	left join logigatedb.customers AS cli ON 
-	 cli.id = ps.customer_id 
-	left join logigatedb.empresas AS emp ON 
-	 emp.id = ps.empresa_id 
-	left join logigatedb.provincias AS prov ON 
-	 prov.id = emp.`Provincia` 
-	 left join logigatedb.emolumento_tarifas AS et ON et.processo_id = ps.id
-WHERE 
-	 ps.id = $P!{ProcessoID}]]>
-	</queryString>
+
+<queryString language="xPath"><![CDATA[/report]]></queryString>
+	<field name="ProcessoID" class="java.lang.Integer"><fieldDescription><![CDATA[/report/header/ProcessoID]]></fieldDescription></field>
+	<field name="saldo" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/saldo]]></fieldDescription></field>
+	<field name="saldoActual" class="java.math.BigDecimal"><fieldDescription><![CDATA[/report/header/saldoActual]]></fieldDescription></field>
+	<field name="descricao" class="java.lang.String"><fieldDescription><![CDATA[/report/header/descricao]]></fieldDescription></field>
+	<field name="Logotipo" class="java.lang.String"><fieldDescription><![CDATA[/report/header/Logotipo]]></fieldDescription></field>
 	<field name="EmpresaID" class="java.lang.Integer">
 		<property name="com.jaspersoft.studio.field.name" value="id"/>
 		<property name="com.jaspersoft.studio.field.label" value="EmpresaID"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="empresas"/>
-	</field>
+	<fieldDescription><![CDATA[header/EmpresaID]]></fieldDescription></field>
 	<field name="Empresa" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Empresa"/>
 		<property name="com.jaspersoft.studio.field.label" value="Empresa"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="empresas"/>
-	</field>
+	<fieldDescription><![CDATA[header/Empresa]]></fieldDescription></field>
 	<field name="Designacao" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Designacao"/>
 		<property name="com.jaspersoft.studio.field.label" value="Designacao"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="empresas"/>
-	</field>
+	<fieldDescription><![CDATA[header/Designacao]]></fieldDescription></field>
 	<field name="Cedula" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Cedula"/>
 		<property name="com.jaspersoft.studio.field.label" value="Cedula"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="empresas"/>
-	</field>
+	<fieldDescription><![CDATA[header/Cedula]]></fieldDescription></field>
 	<field name="NIF" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="NIF"/>
 		<property name="com.jaspersoft.studio.field.label" value="NIF"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="empresas"/>
-	</field>
-	<field name="Logotipo" class="java.lang.String">
-		<property name="com.jaspersoft.studio.field.name" value="Logotipo"/>
-		<property name="com.jaspersoft.studio.field.label" value="Logotipo"/>
-		<property name="com.jaspersoft.studio.field.tree.path" value="empresas"/>
-	</field>
+	<fieldDescription><![CDATA[header/NIF]]></fieldDescription></field>
+
 	<field name="Provincia" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Nome"/>
 		<property name="com.jaspersoft.studio.field.label" value="Provincia"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="provincias"/>
-	</field>
+	<fieldDescription><![CDATA[header/Provincia]]></fieldDescription></field>
 	<field name="Endereco_completo" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Endereco_completo"/>
 		<property name="com.jaspersoft.studio.field.label" value="Endereco_completo"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="empresas"/>
-	</field>
+	<fieldDescription><![CDATA[header/Endereco_completo]]></fieldDescription></field>
 	<field name="cliente" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="CompanyName"/>
 		<property name="com.jaspersoft.studio.field.label" value="cliente"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="customers"/>
-	</field>
+	<fieldDescription><![CDATA[header/cliente]]></fieldDescription></field>
 	<field name="RefCliente" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="RefCliente"/>
 		<property name="com.jaspersoft.studio.field.label" value="RefCliente"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/RefCliente]]></fieldDescription></field>
 	<field name="NrProcesso" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="NrProcesso"/>
 		<property name="com.jaspersoft.studio.field.label" value="NrProcesso"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/NrProcesso]]></fieldDescription></field>
 	<field name="Ref" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="RefCliente"/>
 		<property name="com.jaspersoft.studio.field.label" value="Ref"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/Ref]]></fieldDescription></field>
 	<field name="registo_transporte" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="registo_transporte"/>
 		<property name="com.jaspersoft.studio.field.label" value="registo_transporte"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/registo_transporte]]></fieldDescription></field>
 	<field name="BLC_Porte" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="BLC_Porte"/>
 		<property name="com.jaspersoft.studio.field.label" value="BLC_Porte"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/BLC_Porte]]></fieldDescription></field>
 	<field name="guia_fiscal" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.name" value="guia_fiscal"/>
 		<property name="com.jaspersoft.studio.field.label" value="guia_fiscal"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="emolumento_tarifas"/>
-	</field>
+	<fieldDescription><![CDATA[header/guia_fiscal]]></fieldDescription></field>
 	<field name="ContaDespacho" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="ContaDespacho"/>
 		<property name="com.jaspersoft.studio.field.label" value="ContaDespacho"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
-	<field name="DataCambio" class="java.sql.Timestamp">
+	<fieldDescription><![CDATA[header/ContaDespacho]]></fieldDescription></field>
+	<field name="DataCambio" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="created_at"/>
 		<property name="com.jaspersoft.studio.field.label" value="DataCambio"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/DataCambio]]></fieldDescription></field>
 	<field name="Cambio" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.name" value="Cambio"/>
 		<property name="com.jaspersoft.studio.field.label" value="Cambio"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/Cambio]]></fieldDescription></field>
 	<field name="Moeda" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Moeda"/>
 		<property name="com.jaspersoft.studio.field.label" value="Moeda"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/Moeda]]></fieldDescription></field>
 	<field name="cif" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.name" value="cif"/>
 		<property name="com.jaspersoft.studio.field.label" value="cif"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/cif]]></fieldDescription></field>
 	<background>
 		<band splitType="Stretch"/>
 	</background>
@@ -241,9 +198,9 @@ WHERE
 				<textElement textAlignment="Center" verticalAlignment="Middle"/>
 				<textFieldExpression><![CDATA[$F{ContaDespacho}]]></textFieldExpression>
 			</textField>
-			<image>
+			<image onErrorType="Blank">
 				<reportElement x="0" y="16" width="80" height="64" uuid="85968805-566a-46ab-8b24-95dbee934f4f"/>
-				<imageExpression><![CDATA[$P{Logotipo}]]></imageExpression>
+				<imageExpression><![CDATA[$F{Logotipo}]]></imageExpression>
 			</image>
 		</band>
 	</title>
@@ -415,7 +372,7 @@ WHERE
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
-				<text><![CDATA[Saldo Anterior]]></text>
+				<text><![CDATA[Saldo da conta]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="90" y="89" width="90" height="16" uuid="f22902f4-9bee-4d12-af56-12aebacb3955">
@@ -430,7 +387,7 @@ WHERE
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
-				<text><![CDATA[Debito]]></text>
+				<text><![CDATA[Requisição]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="180" y="89" width="80" height="16" uuid="d04141fe-d53f-480f-b906-1dea17bc00f7">
@@ -445,7 +402,7 @@ WHERE
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
-				<text><![CDATA[Saldo Actual]]></text>
+				<text><![CDATA[Saldo (inalterado)]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="0" y="164" width="150" height="16" uuid="295cfd07-27b1-4808-8496-1b8e0a2f06da">
@@ -520,10 +477,7 @@ WHERE
 				<reportElement x="0" y="180" width="300" height="79" uuid="459d9ee9-2830-49d9-bda2-55ff7b324642"/>
 				<jr:list xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" printOrder="Vertical">
 					<datasetRun subDataset="ListaContasBancos" uuid="002fbca8-4d8d-43f1-8b78-8241606b8227">
-						<datasetParameter name="EmpresaID">
-							<datasetParameterExpression><![CDATA[$F{EmpresaID}]]></datasetParameterExpression>
-						</datasetParameter>
-						<connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+						<dataSourceExpression><![CDATA[((net.sf.jasperreports.engine.data.JRXmlDataSource)$P{REPORT_DATA_SOURCE}).dataSource("/report/banks/bank")]]></dataSourceExpression>
 					</datasetRun>
 					<jr:listContents height="79" width="300">
 						<textField>
@@ -569,14 +523,14 @@ WHERE
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{saldo}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{saldo}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.###;#,##0.###-">
 				<reportElement x="180" y="105" width="80" height="16" uuid="6315eb1d-959c-457b-854f-9b52af7ee46a"/>
 				<textElement textAlignment="Center" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{saldoActual}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{saldoActual}]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="26" y="121" width="440" height="18" uuid="6cf935d2-15c2-41a8-a4d8-b9e65d8f5a27"/>
@@ -589,7 +543,7 @@ WHERE
 				<textElement verticalAlignment="Bottom">
 					<font size="8"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$P{descricao}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{descricao}]]></textFieldExpression>
 			</textField>
 			<staticText>
 				<reportElement x="0" y="121" width="26" height="18" uuid="149b242f-895a-4dc6-8c3f-afbb619353ac"/>
@@ -622,7 +576,7 @@ WHERE
 			<staticText>
 				<reportElement x="0" y="65" width="218" height="18" uuid="873ea4fb-8576-4fa6-b09c-795f22efcc60"/>
 				<textElement verticalAlignment="Middle">
-					<font fontName="Sarai" size="7" isItalic="true"/>
+					<font fontName="SansSerif" size="7" isItalic="true"/>
 				</textElement>
 				<text><![CDATA[Documento processado por Computador]]></text>
 			</staticText>

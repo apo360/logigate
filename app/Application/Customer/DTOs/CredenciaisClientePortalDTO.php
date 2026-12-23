@@ -10,8 +10,8 @@ class CredenciaisClientePortalDTO
         public readonly ?string $password = null,
         public readonly bool $created = true,
         public readonly ?string $message = null,
-    ) {
-    }
+        public readonly ?string $notificationId = null,
+    ) {}
 
     public function toArray(): array
     {
@@ -21,6 +21,7 @@ class CredenciaisClientePortalDTO
             'password' => $this->password,
             'created' => $this->created,
             'message' => $this->message,
+            'notification_id' => $this->notificationId,
         ];
     }
 }

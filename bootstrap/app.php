@@ -9,6 +9,7 @@ return Application::configure(basePath: dirname(__DIR__))
     // ROTAS PRINCIPAIS
     ->withRouting(
         web: [
+            __DIR__ . '/../routes/entrada.php',
             __DIR__ . '/../routes/web.php',       // Rotas normais
             __DIR__ . '/../routes/portal.php',    // Rotas do portal do cliente
             __DIR__ . '/../routes/master.php',    // Rotas admin SEPARADAS
@@ -22,7 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
     // MIDDLEWARES
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->web(append: [\App\Http\Middleware\SetCompanyPermissionTeam::class]);
+        $middleware->web(append: [\App\Http\Middleware\ValidarSessaoHonga::class, \App\Http\Middleware\SetCompanyPermissionTeam::class]);
+        $middleware->validateCsrfTokens(except: ['honga-auth/webhook', 'webhooks/honga-yetu']);
         $middleware->prependToPriorityList(
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\SetCompanyPermissionTeam::class,
@@ -47,6 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
     // EXCEÇÕES
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->dontFlash(['code', 'token']);
         //
     })
 

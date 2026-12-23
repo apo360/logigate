@@ -2,6 +2,9 @@
 <div class="container">
     <h2>Relatório: {{ ucfirst($tipo) }}</h2>
 
+    @if($relatorio->isEmpty())
+        <p>Não existem licenciamentos no período seleccionado.</p>
+    @else
     <table class="table table-bordered">
         <thead>
             <tr>
@@ -20,5 +23,6 @@
             @endforeach
         </tbody>
     </table>
+    @endif
 </div>
 </x-app-layout>

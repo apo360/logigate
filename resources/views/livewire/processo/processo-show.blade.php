@@ -1,4 +1,7 @@
 <div x-data="{ tab: 'detalhes' }" class="space-y-6">
+    @php
+        $canSimulate = auth()->user()->can('simulate', $processo) && strtoupper((string) $processo->tipoDeclaracao?->abrev) === 'IM' && !$processo->isExportacaoCrude();
+    @endphp
     {{-- Cabeçalho com breadcrumb e ações (já existente fora deste componente) --}}
     {{-- O breadcrumb deve estar na view mãe (ex: recursos/views/processos/show.blade.php) --}}
 
@@ -29,9 +32,11 @@
                         <button @click="tab = 'mercadoria'" :class="{ 'border-blue-500 text-blue-600': tab === 'mercadoria', 'border-transparent text-gray-500 hover:text-gray-700': tab !== 'mercadoria' }" class="py-3 px-1 border-b-2 font-medium text-sm transition">
                             📦 Mercadorias
                         </button>
+                        @if ($canSimulate)
                         <button @click="tab = 'simulacao'" :class="{ 'border-blue-500 text-blue-600': tab === 'simulacao', 'border-transparent text-gray-500 hover:text-gray-700': tab !== 'simulacao' }" class="py-3 px-1 border-b-2 font-medium text-sm transition">
                             🧮 Simulação
                         </button>
+                        @endif
                         <button @click="tab = 'documentos'" :class="{ 'border-blue-500 text-blue-600': tab === 'documentos', 'border-transparent text-gray-500 hover:text-gray-700': tab !== 'documentos' }" class="py-3 px-1 border-b-2 font-medium text-sm transition">
                             📎 Documentos
                         </button>
@@ -312,9 +317,11 @@
                     </div>
 
                     {{-- ABA SIMULAÇÃO --}}
+                    @if ($canSimulate)
                     <div x-show="tab === 'simulacao'" x-cloak>
                         <livewire:pauta-aduaneira.simulador-processo :processo-id="$processo->id" />
                     </div>
+                    @endif
 
                     {{-- ABA DOCUMENTOS --}}
                     <div x-show="tab === 'documentos'" x-cloak>
@@ -439,7 +446,7 @@
                     </div>
                     <div class="mb-3">
                         <label>FOB Total</label>
-                        <input type="text" class="form-control" id="fobTotal" value="{{ $processo->emolumentoTarifa->guia_fiscal ?? 0.00 }}" readonly>
+                        <input type="text" class="form-control" id="fobTotal" value="{{ $processo->guia_fiscal ?? 0.00 }}" readonly>
                     </div>
                     <div id="mensagemSaldo" class="alert"></div>
                     <div id="opcaoProsseguir" style="display:none;" class="mb-3">
@@ -458,9 +465,7 @@
                         <label>Valor da Parcela</label>
                         <input type="number" class="form-control" id="valorParcela" name="valorParcela" placeholder="Digite o valor" disabled>
                     </div>
-                    <div class="form-check mb-3">
-                        <input type="checkbox" class="form-check-input" id="emitirComFatura"> Emitir com Fatura
-                    </div>
+                    <p class="text-sm text-gray-600">A requisição não altera o saldo. Emita a factura na área de facturação.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
@@ -559,11 +564,8 @@
                     url: "{{ route('processos.imprimirCarta', ['ProcessoID' => ':ProcessoID']) }}".replace(':ProcessoID', ProcessoID),
                     type: "POST",
                     data: {
-                        saldoCliente: $("#saldoCliente").val(),
-                        fobTotal: $("#fobTotal").val(),
                         modoPagamento: $("#modoPagamento").val(),
                         valor: $("#valorParcela").val() || null,
-                        emitirComFatura: $("#emitirComFatura").is(":checked") ? 1 : 0,
                         _token: "{{ csrf_token() }}"
                     },
                     xhrFields: { responseType: "blob" },

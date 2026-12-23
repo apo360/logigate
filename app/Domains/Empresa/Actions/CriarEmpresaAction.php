@@ -40,6 +40,21 @@ final class CriarEmpresaAction
         return $this->persist($data, $creator, $permissions);
     }
 
+    public function executeForHongaUser(EmpresaData $data, \App\Models\User $creator): Empresa
+    {
+        abort_unless(auth()->id() === $creator->id && $creator->honga_user_id
+            && session('honga_session_id'), 403);
+
+        return DB::transaction(function () use ($data, $creator): Empresa {
+            \App\Models\User::whereKey($creator->id)->lockForUpdate()->firstOrFail();
+            abort_if($creator->empresas()->exists(), 403, 'A conta já tem uma empresa.');
+            $permissions = \Spatie\Permission\Models\Permission::where('guard_name', 'web')->get()
+                ->filter(fn ($p) => \App\Support\CompanyRbac::isBusinessPermission($p))->all();
+
+            return $this->persist($data, $creator, $permissions);
+        });
+    }
+
     private function persist(EmpresaData $data, \App\Models\User $actor, array $permissions): Empresa
     {
         return DB::transaction(function () use ($data, $actor, $permissions): Empresa {

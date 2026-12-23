@@ -2,117 +2,95 @@
 
 namespace App\Livewire\Tables;
 
-use App\Domains\Produtos\Actions\DeleteProdutoAction;
 use App\Domains\Produtos\Actions\ToggleProdutoStatusAction;
 use App\Domains\Produtos\Queries\ProdutoTableQuery;
-use Livewire\Component;
+use App\Livewire\Concerns\RequiresActiveEmpresa;
+use App\Models\ProductGroup;
+use App\Models\ProductType;
 use App\Models\Produto;
+use App\Models\TaxTable;
+use App\Support\TenantContext;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Component;
 use Livewire\WithPagination;
-use App\Models\TaxTable; // se usa
-use App\Models\ProductType; // se usa
-use Illuminate\Support\Facades\Auth;
 
 class ServicosTable extends Component
 {
-    use \App\Livewire\Concerns\RequiresActiveEmpresa;
+    use RequiresActiveEmpresa, WithPagination;
 
-    use WithPagination;
+    public string $search = '';
 
-    public $search = '';
-    public $taxa = '';
-    public $productType = '';
-    public $sortField = 'created_at';
-    public $sortDirection = 'desc';
-    public $perPage = 15;
+    public string $taxa = '';
 
-    public $taxas;
-    public $productTypes;
+    public string $productType = '';
+
+    public string $status = '';
+
+    public string $category = '';
+
+    public string $sortField = 'created_at';
+
+    public string $sortDirection = 'desc';
+
+    public int $perPage = 15;
 
     protected $queryString = [
-        'search' => ['except' => ''],
-        'taxa' => ['except' => ''],
-        'productType' => ['except' => ''],
-        'sortField' => ['except' => 'created_at'],
-        'sortDirection' => ['except' => 'desc'],
-        'perPage' => ['except' => 15],
+        'search' => ['except' => ''], 'taxa' => ['except' => ''],
+        'productType' => ['except' => ''], 'status' => ['except' => ''],
+        'category' => ['except' => ''], 'sortField' => ['except' => 'created_at'],
+        'sortDirection' => ['except' => 'desc'], 'perPage' => ['except' => 15],
     ];
 
-    public function mount()
+    public function updated($property): void
     {
-        $this->taxas = TaxTable::select('TaxType', 'Description', 'TaxPercentage')->get();
-        $this->productTypes = ProductType::select('code','name')->get();
-    }
-
-    public function sortBy($field)
-    {
-        if ($this->sortField === $field) {
-            $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
-        } else {
-            $this->sortField = $field;
-            $this->sortDirection = 'asc';
+        if (in_array($property, ['search', 'taxa', 'productType', 'status', 'category', 'perPage'], true)) {
+            $this->resetPage();
         }
     }
 
-    public function updatingSearch(){ $this->resetPage(); }
-    public function updatingTaxa(){ $this->resetPage(); }
-    public function updatingProductType(){ $this->resetPage(); }
-    public function updatingPerPage(){ $this->resetPage(); }
-
-    public function exportCsv()
+    public function clearFilters(): void
     {
-        $this->dispatch('toast', type:'success', message:'Exportação CSV concluída!');
+        $this->reset(['search', 'taxa', 'productType', 'status', 'category']);
+        $this->resetPage();
     }
 
-    public function exportExcel()
+    public function sortBy(string $field): void
     {
-        $this->dispatch('toast', type:'success', message:'Exportação Excel concluída!');
+        if (! in_array($field, ['ProductCode', 'ProductDescription', 'created_at', 'price.venda'], true)) {
+            return;
+        }
+        $this->sortDirection = $this->sortField === $field && $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        $this->sortField = $field;
+        $this->resetPage();
     }
 
-    public function exportPdf()
+    public function toggleStatus(int $productId, ToggleProdutoStatusAction $action): void
     {
-        $this->dispatch('toast', type:'success', message:'PDF gerado com sucesso!');
-    }
-
-    public function toggleStatus(Produto $product)
-    {
-        $empresa = \App\Support\TenantContext::empresa();
-        $action = app(ToggleProdutoStatusAction::class);
+        $empresa = TenantContext::empresa();
+        $product = Produto::where('empresa_id', $empresa->id)->findOrFail($productId);
         $action->execute($product, $empresa);
-
-        $this->dispatch('toast', type:'success', message:'Estado atualizado!');
-    }
-
-    public function confirmDelete($productId)
-    {
-        $this->dispatch('open-delete-confirm', action: "deleteProduct($productId)");
-    }
-
-    public function deleteProduct(Produto $product)
-    {
-        try {
-            $empresa = \App\Support\TenantContext::empresa();
-            $action = app(DeleteProdutoAction::class);
-            $action->execute($product, $empresa);
-        } catch (\RuntimeException $e) {
-            return $this->dispatch('toast', type:'danger', message:$e->getMessage());
-        }
-
-        $this->dispatch('toast', type:'success', message:'Produto desativado.');
+        session()->flash('productNotice', 'Estado do artigo actualizado.');
     }
 
     public function render()
     {
-        $empresa = \App\Support\TenantContext::empresa();
-        $query = app(ProdutoTableQuery::class);
-        $products = $query->paginate($empresa, [
-            'search' => $this->search,
-            'taxa' => $this->taxa,
-            'productType' => $this->productType,
-            'sortField' => $this->sortField,
-            'sortDirection' => $this->sortDirection,
-            'perPage' => $this->perPage,
+        Gate::authorize('viewAny', Produto::class);
+        $empresa = TenantContext::empresa();
+        abort_unless($empresa, 403);
+        $products = app(ProdutoTableQuery::class)->paginate($empresa, [
+            'search' => $this->search, 'taxa' => $this->taxa, 'productType' => $this->productType,
+            'status' => $this->status, 'category' => $this->category,
+            'sortField' => $this->sortField, 'sortDirection' => $this->sortDirection, 'perPage' => $this->perPage,
         ]);
+        $summary = Produto::where('empresa_id', $empresa->id)->selectRaw(
+            "COUNT(*) as total, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) as active, SUM(CASE WHEN ProductType = 'S' THEN 1 ELSE 0 END) as services, SUM(CASE WHEN ProductType = 'P' THEN 1 ELSE 0 END) as products"
+        )->first();
 
-        return view('livewire.tables.servicos-table', compact('products'));
+        return view('livewire.tables.servicos-table', [
+            'products' => $products, 'summary' => $summary,
+            'taxas' => TaxTable::orderByDesc('TaxPercentage')->get(), 'productTypes' => ProductType::orderBy('name')->get(),
+            'categories' => ProductGroup::orderBy('descricao')->get(),
+            'hasFilters' => $this->search !== '' || $this->taxa !== '' || $this->productType !== '' || $this->status !== '' || $this->category !== '',
+        ]);
     }
 }

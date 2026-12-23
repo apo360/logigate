@@ -82,180 +82,143 @@ OGEzZi0zMmRhOWQ1YThiODA7]]>
 	<subDataset name="MercadoriaExtrato" uuid="0d97d005-efc6-4243-b8c0-465ef7219657">
 		<property name="com.jaspersoft.studio.data.sql.tables" value=""/>
 		<property name="com.jaspersoft.studio.data.defaultdataadapter" value="LogigateRemote"/>
-		<parameter name="processoID" class="java.lang.Integer"/>
-		<queryString language="SQL">
-			<![CDATA[SELECT 
-    m.Fk_Importacao,
-    m.codigo_aduaneiro,
-    m.Descricao,
-    m.Quantidade,
-    m.preco_unitario,
-    m.preco_total,
-    (m.preco_total / p.fob_total) * p.frete AS Frete_mercadoria,
-    (m.preco_total / p.fob_total) * p.seguro AS Seguro_mercadoria,
-    p.ValorAduaneiro AS VA,
-    COALESCE(pa.rg, 0) AS Rg,
-    CASE 
-        WHEN pa.rg IS NOT NULL AND pa.rg REGEXP '^[0-9]+$' THEN (p.ValorAduaneiro * (pa.rg / 100))
-        ELSE pa.rg 
-    END AS Direito,
-    (p.ValorAduaneiro * 0.02) AS Emolumentos,
-    ((p.ValorAduaneiro + (p.ValorAduaneiro * 0.02) + 
-        CASE 
-            WHEN pa.rg IS NOT NULL AND pa.rg REGEXP '^[0-9]+$' THEN (p.ValorAduaneiro * (pa.rg / 100))
-            ELSE 0 
-        END
-    ) * 0.14) AS IVA
-FROM mercadorias m
-JOIN processos p ON m.Fk_Importacao = p.id
-LEFT JOIN pauta_aduaneira pa ON REPLACE(pa.codigo, '.', '') = m.codigo_aduaneiro
-where m.Fk_Importacao = $P{processoID} ;]]>
-		</queryString>
+		<queryString language="xPath"><![CDATA[/report/items/item]]></queryString>
 		<field name="Fk_Importacao" class="java.lang.Integer">
 			<property name="com.jaspersoft.studio.field.name" value="Fk_Importacao"/>
 			<property name="com.jaspersoft.studio.field.label" value="Fk_Importacao"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-		</field>
+		<fieldDescription><![CDATA[Fk_Importacao]]></fieldDescription></field>
 		<field name="codigo_aduaneiro" class="java.lang.String">
 			<property name="com.jaspersoft.studio.field.name" value="codigo_aduaneiro"/>
 			<property name="com.jaspersoft.studio.field.label" value="codigo_aduaneiro"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-		</field>
+		<fieldDescription><![CDATA[codigo_aduaneiro]]></fieldDescription></field>
 		<field name="Descricao" class="java.lang.String">
 			<property name="com.jaspersoft.studio.field.name" value="Descricao"/>
 			<property name="com.jaspersoft.studio.field.label" value="Descricao"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-		</field>
-		<field name="Quantidade" class="java.lang.Integer">
+		<fieldDescription><![CDATA[Descricao]]></fieldDescription></field>
+		<field name="Quantidade" class="java.math.BigDecimal">
 			<property name="com.jaspersoft.studio.field.name" value="Quantidade"/>
 			<property name="com.jaspersoft.studio.field.label" value="Quantidade"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-		</field>
+		<fieldDescription><![CDATA[Quantidade]]></fieldDescription></field>
 		<field name="preco_unitario" class="java.math.BigDecimal">
 			<property name="com.jaspersoft.studio.field.name" value="preco_unitario"/>
 			<property name="com.jaspersoft.studio.field.label" value="preco_unitario"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-		</field>
+		<fieldDescription><![CDATA[preco_unitario]]></fieldDescription></field>
 		<field name="preco_total" class="java.math.BigDecimal">
 			<property name="com.jaspersoft.studio.field.name" value="preco_total"/>
 			<property name="com.jaspersoft.studio.field.label" value="preco_total"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="mercadorias"/>
-		</field>
+		<fieldDescription><![CDATA[preco_total]]></fieldDescription></field>
 		<field name="Frete_mercadoria" class="java.math.BigDecimal">
 			<property name="com.jaspersoft.studio.field.name" value="Frete_mercadoria"/>
 			<property name="com.jaspersoft.studio.field.label" value="Frete_mercadoria"/>
-		</field>
+		<fieldDescription><![CDATA[Frete_mercadoria]]></fieldDescription></field>
 		<field name="Seguro_mercadoria" class="java.math.BigDecimal">
 			<property name="com.jaspersoft.studio.field.name" value="Seguro_mercadoria"/>
 			<property name="com.jaspersoft.studio.field.label" value="Seguro_mercadoria"/>
-		</field>
+		<fieldDescription><![CDATA[Seguro_mercadoria]]></fieldDescription></field>
 		<field name="VA" class="java.math.BigDecimal">
 			<property name="com.jaspersoft.studio.field.name" value="ValorAduaneiro"/>
 			<property name="com.jaspersoft.studio.field.label" value="VA"/>
 			<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-		</field>
+		<fieldDescription><![CDATA[VA]]></fieldDescription></field>
 		<field name="Rg" class="java.lang.String">
 			<property name="com.jaspersoft.studio.field.name" value="Rg"/>
 			<property name="com.jaspersoft.studio.field.label" value="Rg"/>
-		</field>
-		<field name="Direito" class="java.lang.String">
+		<fieldDescription><![CDATA[Rg]]></fieldDescription></field>
+		<field name="Direito" class="java.math.BigDecimal">
 			<property name="com.jaspersoft.studio.field.name" value="Direito"/>
 			<property name="com.jaspersoft.studio.field.label" value="Direito"/>
-		</field>
-		<field name="Emolumentos" class="java.math.BigDecimal">
-			<property name="com.jaspersoft.studio.field.name" value="Emolumentos"/>
-			<property name="com.jaspersoft.studio.field.label" value="Emolumentos"/>
-		</field>
-		<field name="IVA" class="java.lang.Double">
+		<fieldDescription><![CDATA[Direito]]></fieldDescription></field>
+		<field name="IEQ" class="java.math.BigDecimal">
+			<property name="com.jaspersoft.studio.field.name" value="IEQ"/>
+			<property name="com.jaspersoft.studio.field.label" value="IEQ"/>
+		<fieldDescription><![CDATA[IEQ]]></fieldDescription></field>
+		<field name="IVA" class="java.math.BigDecimal">
 			<property name="com.jaspersoft.studio.field.name" value="IVA"/>
 			<property name="com.jaspersoft.studio.field.label" value="IVA"/>
-		</field>
-		<variable name="total_fob" class="java.lang.Float" calculation="Sum">
+		<fieldDescription><![CDATA[IVA]]></fieldDescription></field>
+		<variable name="total_fob" class="java.math.BigDecimal" calculation="Sum">
 			<variableExpression><![CDATA[$F{preco_total}]]></variableExpression>
 		</variable>
-		<variable name="total_frete" class="java.lang.Integer" calculation="Sum">
+		<variable name="total_frete" class="java.math.BigDecimal" calculation="Sum">
 			<variableExpression><![CDATA[$F{Frete_mercadoria}]]></variableExpression>
 		</variable>
-		<variable name="total_seguro" class="java.lang.Float" calculation="Sum">
+		<variable name="total_seguro" class="java.math.BigDecimal" calculation="Sum">
 			<variableExpression><![CDATA[$F{Seguro_mercadoria}]]></variableExpression>
 		</variable>
-		<variable name="total_aduaneiro" class="java.lang.Float" calculation="Sum">
+		<variable name="total_aduaneiro" class="java.math.BigDecimal" calculation="Sum">
 			<variableExpression><![CDATA[$F{VA}]]></variableExpression>
 		</variable>
 	</subDataset>
-	<parameter name="id" class="java.lang.Integer"/>
-	<queryString language="SQL">
-		<![CDATA[SELECT logigatedb.processos.`NrProcesso`,
-	logigatedb.processos.`RefCliente`,
-	logigatedb.processos.customer_id,
-	logigatedb.processos.`Moeda`,
-	logigatedb.processos.`Cambio`,
-	logigatedb.processos.`ValorAduaneiro`,
-	logigatedb.processos.cif,
-	logigatedb.customers.`CompanyName`,
-	logigatedb.customers.`CustomerTaxID`,
-	logigatedb.processos.id
-FROM logigatedb.processos
-	INNER JOIN logigatedb.customers ON 
-	 logigatedb.processos.customer_id = logigatedb.customers.id 
-WHERE 
-	 logigatedb.processos.id = $P!{id}]]>
-	</queryString>
+
+	<queryString language="xPath"><![CDATA[/report]]></queryString>
+
 	<field name="NrProcesso" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="NrProcesso"/>
 		<property name="com.jaspersoft.studio.field.label" value="NrProcesso"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/NrProcesso]]></fieldDescription></field>
 	<field name="RefCliente" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="RefCliente"/>
 		<property name="com.jaspersoft.studio.field.label" value="RefCliente"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/RefCliente]]></fieldDescription></field>
 	<field name="customer_id" class="java.math.BigInteger">
 		<property name="com.jaspersoft.studio.field.name" value="customer_id"/>
 		<property name="com.jaspersoft.studio.field.label" value="customer_id"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/customer_id]]></fieldDescription></field>
 	<field name="Moeda" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="Moeda"/>
 		<property name="com.jaspersoft.studio.field.label" value="Moeda"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/Moeda]]></fieldDescription></field>
 	<field name="Cambio" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.name" value="Cambio"/>
 		<property name="com.jaspersoft.studio.field.label" value="Cambio"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/Cambio]]></fieldDescription></field>
 	<field name="ValorAduaneiro" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.name" value="ValorAduaneiro"/>
 		<property name="com.jaspersoft.studio.field.label" value="ValorAduaneiro"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/ValorAduaneiro]]></fieldDescription></field>
 	<field name="cif" class="java.math.BigDecimal">
 		<property name="com.jaspersoft.studio.field.name" value="cif"/>
 		<property name="com.jaspersoft.studio.field.label" value="cif"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/cif]]></fieldDescription></field>
 	<field name="CompanyName" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="CompanyName"/>
 		<property name="com.jaspersoft.studio.field.label" value="CompanyName"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="customers"/>
-	</field>
+	<fieldDescription><![CDATA[header/CompanyName]]></fieldDescription></field>
 	<field name="CustomerTaxID" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="CustomerTaxID"/>
 		<property name="com.jaspersoft.studio.field.label" value="CustomerTaxID"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="customers"/>
-	</field>
+	<fieldDescription><![CDATA[header/CustomerTaxID]]></fieldDescription></field>
 	<field name="id" class="java.math.BigInteger">
 		<property name="com.jaspersoft.studio.field.name" value="id"/>
 		<property name="com.jaspersoft.studio.field.label" value="id"/>
 		<property name="com.jaspersoft.studio.field.tree.path" value="processos"/>
-	</field>
+	<fieldDescription><![CDATA[header/id]]></fieldDescription></field>
 	<background>
 		<band splitType="Stretch"/>
 	</background>
 	<title>
-		<band height="78" splitType="Stretch"/>
+		<band height="30" splitType="Stretch">
+            <staticText>
+                <reportElement x="0" y="0" width="790" height="20"/>
+                <textElement><font size="10" isBold="true"/></textElement>
+                <text><![CDATA[Extrato de mercadorias — estimativa no regime geral]]></text>
+            </staticText>
+        </band>
 	</title>
 	<pageHeader>
 		<band height="128" splitType="Stretch">
@@ -338,10 +301,7 @@ WHERE
 				</reportElement>
 				<jr:table xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd" whenNoDataType="Blank">
 					<datasetRun subDataset="MercadoriaExtrato" uuid="86aa64a7-1e3a-42f3-916b-88ec485c161f">
-						<datasetParameter name="processoID">
-							<datasetParameterExpression><![CDATA[$P{id}]]></datasetParameterExpression>
-						</datasetParameter>
-						<connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+						<dataSourceExpression><![CDATA[((net.sf.jasperreports.engine.data.JRXmlDataSource)$P{REPORT_DATA_SOURCE}).dataSource("/report/items/item")]]></dataSourceExpression>
 					</datasetRun>
 					<jr:column width="52" uuid="db9e2135-c732-4700-bbc0-7d21c3060ad7">
 						<property name="com.jaspersoft.studio.components.table.model.column.name" value="Column1"/>
@@ -434,7 +394,7 @@ WHERE
 								<bottomPen lineWidth="0.0" lineStyle="Solid" lineColor="#000000"/>
 								<rightPen lineWidth="0.0" lineStyle="Solid" lineColor="#000000"/>
 							</box>
-							<textField isBlankWhenNull="true">
+							<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 								<reportElement x="0" y="0" width="165" height="20" uuid="8227d947-c4ad-43ca-ad7c-7277fb74c49a"/>
 								<textElement verticalAlignment="Middle">
 									<font size="9" isBold="true"/>
@@ -838,7 +798,7 @@ WHERE
 								<textElement textAlignment="Center" verticalAlignment="Middle">
 									<font size="9" isBold="true"/>
 								</textElement>
-								<text><![CDATA[Emolumentos]]></text>
+								<text><![CDATA[IEQ]]></text>
 							</staticText>
 						</jr:columnHeader>
 						<jr:columnFooter style="Table 2_CH" height="20" rowSpan="1">
@@ -867,7 +827,7 @@ WHERE
 								<textElement textAlignment="Center" verticalAlignment="Middle">
 									<font size="9" isBold="false"/>
 								</textElement>
-								<textFieldExpression><![CDATA[$F{Emolumentos}]]></textFieldExpression>
+								<textFieldExpression><![CDATA[$F{IEQ}]]></textFieldExpression>
 							</textField>
 						</jr:detailCell>
 					</jr:column>
@@ -918,7 +878,6 @@ WHERE
 							</textField>
 						</jr:detailCell>
 					</jr:column>
-					<jr:detail/>
 				</jr:table>
 			</componentElement>
 		</band>

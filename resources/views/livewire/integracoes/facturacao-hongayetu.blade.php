@@ -1,5 +1,6 @@
 <div class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
     <header class="space-y-3">
+        @if(config('honga.services_url'))<a href="{{ route('honga.ligacao') }}" class="text-blue-700 underline">Ligar empresa ao Logigate ou acompanhar pedido</a>@endif
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <p class="text-xs font-semibold uppercase text-blue-700 dark:text-blue-300">Integrações</p>

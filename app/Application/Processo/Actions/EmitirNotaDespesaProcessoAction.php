@@ -8,6 +8,8 @@ use App\Application\Processo\Services\ProcessoTenantAccessService;
 use App\Models\EmolumentoTarifa;
 use App\Models\Processo;
 use App\Models\User;
+use App\Support\TenantContext;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 final class EmitirNotaDespesaProcessoAction
@@ -16,8 +18,7 @@ final class EmitirNotaDespesaProcessoAction
         private readonly ProcessoTenantAccessService $tenantAccess,
         private readonly ProcessoJasperService $jasper,
         private readonly EmolumentoTarifaTotalsService $totals,
-    ) {
-    }
+    ) {}
 
     public function execute(User $user, Processo $processo): array
     {
@@ -31,14 +32,16 @@ final class EmitirNotaDespesaProcessoAction
             'paisDestino',
             'transporte',
             'emolumentoTarifa',
+            'mercadorias',
         ]);
+        abort_if($processo->cliente && (int) $processo->cliente->empresa_id !== (int) $processo->empresa_id, 404);
 
         $tarifa = $processo->emolumentoTarifa
             ?? EmolumentoTarifa::query()->where('processo_id', $processo->id)->first();
-        $empresa = $processo->empresa ?? \App\Support\TenantContext::empresa($user);
-        $filename = 'nota_despesa_' . $this->safeName($processo->NrProcesso) . '.pdf';
+        $empresa = $processo->empresa ?? TenantContext::empresa($user);
+        $filename = 'nota_despesa_'.$this->safeName($processo->NrProcesso).'.pdf';
         $outputName = pathinfo($filename, PATHINFO_FILENAME);
-        $outputDirectory = storage_path('app/reports/processos/' . $processo->id);
+        $outputDirectory = storage_path('app/reports/processos/'.$processo->id);
 
         $path = $this->jasper->generatePdf('nota_despesa.jrxml', $outputDirectory, $outputName, [
             'Empresa' => $empresa->Empresa ?? '',
@@ -48,7 +51,7 @@ final class EmitirNotaDespesaProcessoAction
             'P_user' => $user->name ?? '',
             'Endereco_completo' => $empresa->Endereco_completo ?? '',
             'Provincia' => optional($empresa?->provincia)->Nome ?? '',
-            'logotipo' => $empresa?->Logotipo ? public_path('logos/' . $empresa->Logotipo) : '',
+            'logotipo' => $empresa?->Logotipo ? public_path('logos/'.basename($empresa->Logotipo)) : '',
             'Cliente' => optional($processo->cliente)->CompanyName ?? '',
             'Ref_Cliente' => optional($processo->cliente)->RefCliente ?? '',
             'Cli_NIF' => optional($processo->cliente)->CustomerTaxID ?? '',
@@ -57,11 +60,11 @@ final class EmitirNotaDespesaProcessoAction
             'ContaDespacho' => $processo->ContaDespacho ?? '',
             'Cambio' => $processo->Cambio ?? '0.00',
             'ValorAduaneiro' => $processo->ValorAduaneiro ?? '0.00',
-            'Fob_total' => $processo->cif ?? '0.00',
+            'Fob_total' => $processo->fob_total ?? '0.00',
             'Moeda' => $processo->Moeda ?? '',
             'NrDU' => $processo->NrDU ?? '',
             'N_Dar' => $processo->N_Dar ?? '',
-            'DataAbertura' => $processo->DataAbertura ?? '',
+            'DataAbertura' => $processo->DataAbertura ? Carbon::parse($processo->DataAbertura)->format('d/m/Y') : '',
             'MarcaFiscal' => $processo->MarcaFiscal ?? '',
             'BLC_Porte' => $processo->BLC_Porte ?? '',
             'Pais_origem' => optional($processo->paisOrigem)->pais ?? '',
@@ -69,7 +72,7 @@ final class EmitirNotaDespesaProcessoAction
             'TipoTransporte' => optional($processo->transporte)->descricao ?? '',
             'registo_transporte' => $processo->registo_transporte ?? '',
             'nacionalidade_transporte' => optional($processo->paisOrigem)->pais ?? '',
-            'DataChegada' => $processo->DataChegada ?? '',
+            'DataChegada' => $processo->DataChegada ? Carbon::parse($processo->DataChegada)->format('d/m/Y') : '',
             'direitos' => $tarifa->direitos ?? '0.00',
             'emolumentos' => $tarifa->emolumentos ?? '0.00',
             'porto' => $tarifa->porto ?? '0.00',
@@ -90,7 +93,8 @@ final class EmitirNotaDespesaProcessoAction
             'honorario' => $tarifa->honorario ?? '0.00',
             'honorario_iva' => $tarifa->honorario_iva ?? '0.00',
             'orgaos_ofiais' => $tarifa->orgaos_ofiais ?? '0.00',
-            'guia_fiscal' => $this->totals->guiaFiscal($tarifa),
+            'guia_fiscal' => round($this->totals->guiaFiscal($tarifa), 2),
+            '_items' => $processo->mercadorias->map(fn ($item) => $item->only(['Descricao', 'NCM_HS', 'NCM_HS_Numero', 'Quantidade', 'Qualificacao', 'Peso']))->all(),
         ]);
 
         return [

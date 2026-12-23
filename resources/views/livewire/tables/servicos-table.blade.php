@@ -1,205 +1,156 @@
-<div class="space-y-6">
-
-    {{-- HEADER --}}
-    <div class="flex items-center justify-between">
-        <div class="text-sm text-slate-400">
-            Gestão de Serviços / Produtos
+<div class="product-workspace">
+    <header class="product-heading">
+        <div>
+            <div class="product-eyebrow">Catálogo comercial</div>
+            <h1>Serviços e produtos</h1>
+            <p class="product-muted">Organize os seus artigos, acompanhe preços e mantenha o catálogo actualizado.</p>
         </div>
-
-        <div class="flex items-center gap-2">
-            <x-ui.button
-                as="a"
-                href="{{ route('produtos.create') }}"
-                icon="fa-solid fa-plus"
-                size="sm"
-            >Novo Serviço</x-ui.button>
-
-            <x-ui.button
-                as="a"
-                href=""
-                size="sm"
-                variant="ghost"
-            >Categorias</x-ui.button>
-
-            <x-ui.export-inport-btn
-                csv="exportCsv"
-                excel="exportExcel"
-                pdf="exportPdf"
-            />
-        </div>
+        @can('create', \App\Models\Produto::class)
+            <a href="{{ route('produtos.create') }}" class="product-btn primary">
+                <i class="fas fa-plus" aria-hidden="true"></i> 
+                Novo artigo
+            </a>
+        @endcan
+    </header>
+    @if(session('productNotice'))<div class="product-notice" role="status">{{ session('productNotice') }}</div>@endif
+    <div class="product-stats" aria-label="Resumo do catálogo">
+        @foreach([['Artigos no catálogo', $summary->total, 'fa-layer-group'], ['Artigos activos', $summary->active, 'fa-check'], ['Serviços', $summary->services, 'fa-briefcase'], ['Produtos', $summary->products, 'fa-cube']] as [$label, $value, $icon])
+            <div class="product-stat">
+            <div>
+            <span class="product-muted">{{ $label }}</span>
+            <strong>{{ number_format($value ?? 0, 0, ',', '.') }}</strong>
+            </div>
+            <span class="product-stat-icon">
+            <i class="fas {{ $icon }}" aria-hidden="true">
+            </i>
+            </span>
+            </div>
+        @endforeach
     </div>
-
-
-    {{-- FILTROS --}}
-    <x-ui.card title="Filtros" subtitle="Filtre os serviços" class="!p-4">
-
-        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
-
-            {{-- Pesquisa --}}
-            <div class="md:col-span-2">
-                <input
-                    type="text"
-                    wire:model.debounce.500ms="search"
-                    placeholder="Pesquisar serviço por referência, nome ou preço..."
-                    class="w-full rounded-lg border-slate-700 bg-slate-900 text-slate-100 text-xs
-                        focus:ring-[var(--lg-primary)] focus:border-[var(--lg-primary)]"
-                />
+    <section class="product-panel" aria-label="Pesquisar catálogo">
+        <div class="product-panel-head">
+            <div class="product-tabs" aria-label="Estado dos artigos">
+                @foreach(['' => 'Todos os artigos', '1' => 'Activos', '0' => 'Inactivos'] as $value => $label)
+                    <button type="button" class="product-tab {{ (string) $status === (string) $value ? 'active' : '' }}" wire:click="$set('status', '{{ $value }}')" aria-pressed="{{ (string) $status === (string) $value ? 'true' : 'false' }}">{{ $label }}</button>
+                @endforeach
             </div>
-
-            {{-- Taxa --}}
-            <div>
-                <select
-                    wire:model="taxa"
-                    class="w-full rounded-lg border-slate-700 bg-slate-900 text-slate-100 text-xs
-                        focus:ring-[var(--lg-primary)] focus:border-[var(--lg-primary)]"
-                >
-                    <option value="">Todas as Taxas</option>
-                    @foreach($taxas as $t)
-                        <option value="{{ $t->TaxType }}">
-                            {{ $t->Description }}
-                            {{ $t->TaxPercentage ? ' - '.intval($t->TaxPercentage).'%' : '' }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- Tipo --}}
-            <div>
-                <select
-                    wire:model="productType"
-                    class="w-full rounded-lg border-slate-700 bg-slate-900 text-slate-100 text-xs
-                        focus:ring-[var(--lg-primary)] focus:border-[var(--lg-primary)]"
-                >
-                    <option value="">Todos os Tipos</option>
-                    @foreach($productTypes as $pt)
-                        <option value="{{ $pt->code }}">{{ $pt->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- Por página --}}
-            <div class="flex items-center gap-2">
-                <span class="text-xs text-slate-400">Por pág.</span>
-                <select
-                    wire:model="perPage"
-                    class="rounded-lg border-slate-700 bg-slate-900 text-slate-100 text-xs
-                        focus:ring-[var(--lg-primary)] focus:border-[var(--lg-primary)]"
-                >
-                    <option>10</option>
-                    <option>15</option>
-                    <option>25</option>
-                    <option>50</option>
-                </select>
-            </div>
-
+            <span class="product-badge">{{ $products->total() }} resultados</span>
         </div>
-
-    </x-ui.card>
-
-
-    {{-- TABELA --}}
-    <x-table.wrap title="Serviços / Produtos" subtitle="Listagem oficial">
-
-        <x-slot:toolbar>
-            <x-ui.badge variant="info">
-                Nº de Prod.: {{ $products->total() }}
-            </x-ui.badge>
-        </x-slot:toolbar>
-
-        <x-slot:head>
-            <tr>
-                <th class="px-4"></th>
-
-                <x-table.th-sort field="ProductType" :sort-field="$sortField" :sort-direction="$sortDirection">Tipo</x-table.th-sort>
-
-                <x-table.th-sort field="ProductDescription" :sort-field="$sortField" :sort-direction="$sortDirection">Descrição</x-table.th-sort>
-
-                <th class="px-4 py-2">Categoria</th>
-
-                <x-table.th-sort field="price.venda_sem_iva" :sort-field="$sortField" :sort-direction="$sortDirection">Preço S/Taxa</x-table.th-sort>
-
-                <x-table.th-sort field="price.imposto" :sort-field="$sortField" :sort-direction="$sortDirection">Taxa</x-table.th-sort>
-
-                <x-table.th-sort field="price.venda" :sort-field="$sortField" :sort-direction="$sortDirection">Preço Venda</x-table.th-sort>
-
-                <th class="px-4 py-2 text-right">Ações</th>
-            </tr>
-        </x-slot:head>
-
-        <x-slot:body>
-            @forelse($products as $p)
-                <tr class="hover:bg-slate-900/60">
-
-                    {{-- BOTÕES --}}
-                    <td class="px-4 py-2 text-xs">
-                        <x-table.td-actions
-                            :show-url="route('produtos.show',$p)"
-                            :edit-url="route('produtos.edit',$p)"
-                            :delete-wire="'confirmDelete('.$p->id.')'"
-                        />
-                    </td>
-
-                    {{-- Tipo | Ref --}}
-                    <td class="px-4 py-2 text-xs whitespace-nowrap">
-                        {{ $p->ProductType }} | {{ $p->ProductCode }}
-                    </td>
-
-                    {{-- Descrição --}}
-                    <td class="px-4 py-2 text-xs">
-                        {{ $p->ProductDescription }}
-                    </td>
-
-                    {{-- Categoria --}}
-                    <td class="px-4 py-2 text-xs">
-                        {{ $p->grupo->descricao ?? 'Sem Categoria' }}
-                    </td>
-
-                    {{-- Preço sem taxa --}}
-                    <x-table.td-money :value="$p->price->venda_sem_iva ?? 0" currency="Kz" />
-
-                    {{-- Taxa --}}
-                    <x-table.td-money :value="$p->price->imposto ?? 0" currency="%" />
-
-                    {{-- Preço final --}}
-                    <x-table.td-money :value="$p->price->venda ?? 0" currency="Kz" />
-
-                    {{-- status botão --}}
-                    <td class="px-4 py-2 text-right whitespace-nowrap">
-                        @if($p->status)
-                            <x-ui.button
-                                size="xs"
-                                variant="danger"
-                                icon="fa-solid fa-toggle-off"
-                                wire:click="toggleStatus({{ $p->id }})"
-                            >
-                                Desativar
-                            </x-ui.button>
-                        @else
-                            <x-ui.button
-                                size="xs"
-                                variant="success"
-                                icon="fa-solid fa-toggle-on"
-                                wire:click="toggleStatus({{ $p->id }})"
-                            >
-                                Ativar
-                            </x-ui.button>
-                        @endif
-                    </td>
-
+        <div class="product-filters">
+            <div class="product-field">
+                <label for="product-search">Pesquisar artigo</label>
+                    <div class="product-search">
+                        <i class="fas fa-search" aria-hidden="true">
+                        </i>
+                        <input id="product-search" class="product-input" type="search" wire:model.live.debounce.350ms="search" placeholder="Nome, código ou código de barras" autocomplete="off">
+                    </div>
+                </div>
+            <div class="product-field">
+            <label for="product-type">Tipo de artigo</label>
+            <select id="product-type" class="product-input" wire:model.live="productType">
+            <option value="">Todos os tipos</option>@foreach($productTypes as $type)<option value="{{ $type->code }}">{{ $type->name }}</option>@endforeach</select>
+            </div>
+                        <div class="product-field">
+            <label for="product-category">Categoria</label>
+            <select id="product-category" class="product-input" wire:model.live="category">
+            <option value="">Todas as categorias</option>@foreach($categories as $item)<option value="{{ $item->id }}">{{ $item->descricao }}</option>@endforeach</select>
+            </div>
+                        <div class="product-field">
+            <label for="product-tax">Imposto</label>
+            <select id="product-tax" class="product-input" wire:model.live="taxa">
+            <option value="">Todas as taxas</option>@foreach($taxas->unique('TaxPercentage') as $tax)<option value="{{ $tax->TaxPercentage }}">{{ $tax->Description }} · {{ number_format($tax->TaxPercentage, 0) }}%</option>@endforeach</select>
+            </div>
+        </div>
+        <div class="product-filter-foot">
+<div>O catálogo apresentado pertence à empresa activa. @if($hasFilters)<button type="button" class="product-link" wire:click="clearFilters">Limpar filtros</button>@endif</div>
+<div>
+<label for="product-per-page">Por página</label> <select id="product-per-page" wire:model.live="perPage" aria-label="Artigos por página" class="product-input" style="width:auto;min-height:30px;padding:4px 8px">@foreach([10,15,25,50] as $size)<option value="{{ $size }}">{{ $size }}</option>@endforeach</select>
+</div>
+</div>
+        <div wire:loading.delay role="status" class="product-loading">
+<i class="fas fa-circle-notch fa-spin" aria-hidden="true">
+</i> A actualizar o catálogo…</div>
+        @if($products->count())
+            <div class="product-table-scroll" wire:loading.class="opacity-50">
+                <table class="product-table">
+<caption class="sr-only">Catálogo de serviços e produtos da empresa activa</caption>
+<thead>
+<tr>
+                    <th scope="col" aria-sort="{{ $sortField === 'ProductDescription' ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+<button type="button" wire:click="sortBy('ProductDescription')">Artigo <i class="fas fa-sort" aria-hidden="true">
+</i>
+</button>
+</th>
+                    <th scope="col">Categoria</th>
+<th scope="col">Preço sem IVA</th>
+<th scope="col" aria-sort="{{ $sortField === 'price.venda' ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}">
+<button type="button" wire:click="sortBy('price.venda')">Preço de venda <i class="fas fa-sort" aria-hidden="true">
+</i>
+</button>
+</th>
+<th scope="col">Estado</th>
+<th scope="col" style="text-align:right">Acções</th>
                 </tr>
-            @empty
-                <tr>
-                    <td colspan="8" class="px-4 py-8 text-center text-xs text-slate-500">
-                        Nenhum produto encontrado.
-                    </td>
-                </tr>
-            @endforelse
-        </x-slot:body>
-
-        <x-slot:footer>
-            <x-table.pagination :data="$products" />
-        </x-slot:footer>
-
-    </x-table.wrap>
-
+</thead>
+<tbody>
+                @foreach($products as $product)
+                    <tr wire:key="product-{{ $product->id }}">
+                        <td>
+<div class="product-article">
+<span class="product-avatar {{ $product->ProductType === 'S' ? 'service' : '' }}">
+<i class="fas {{ $product->ProductType === 'S' ? 'fa-briefcase' : 'fa-cube' }}" aria-hidden="true">
+</i>
+</span>
+<div>
+<a class="product-name" href="{{ route('produtos.show', $product) }}">{{ $product->ProductDescription }}</a>
+<div class="product-code">{{ $product->ProductCode }} · {{ $product->tipo?->name ?? $product->ProductType }}</div>
+</div>
+</div>
+</td>
+                        <td class="product-muted">{{ $product->grupo?->descricao ?? 'Sem categoria' }}</td>
+                        <td>
+<span class="product-money">{{ $product->price ? number_format($product->price->venda_sem_iva, 2, ',', '.') : '—' }}</span>@if($product->price)<span class="product-unit">Kz</span>
+<div class="product-code">IVA {{ number_format($product->price->imposto, 0) }}%</div>@endif</td>
+                        <td>
+<span class="product-money">{{ $product->price ? number_format($product->price->venda, 2, ',', '.') : '—' }}</span>@if($product->price)<span class="product-unit">Kz</span>@endif</td>
+                        <td>
+<span class="product-badge {{ $product->status ? 'active' : 'inactive' }}">
+<span class="product-dot">
+</span>{{ $product->status ? 'Activo' : 'Inactivo' }}</span>
+</td>
+                        <td>
+        <div class="product-actions" style="justify-content:flex-end">
+            <a class="product-btn small" href="{{ route('produtos.show', $product) }}" aria-label="Ver {{ $product->ProductDescription }}">
+                Ver artigo 
+                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+            </a>
+            @can('update', $product)
+                <button type="button" class="product-btn small" wire:click="toggleStatus({{ $product->id }})" wire:confirm="{{ $product->status ? 'Desactivar este artigo?' : 'Activar este artigo?' }}" aria-label="{{ $product->status ? 'Desactivar' : 'Activar' }} {{ $product->ProductDescription }}" wire:loading.attr="disabled">
+                    <i class="fas fa-power-off" aria-hidden="true">
+                    </i>
+                </button>
+            @endcan
+        </div>
+    </td>
+                    </tr>
+                @endforeach
+                </tbody>
+</table>
+            </div>
+            <footer class="product-table-footer">{{ $products->links() }}</footer>
+        @else
+            <div class="product-empty">
+                <span class="product-empty-icon">
+                    <i class="fas {{ $hasFilters ? 'fa-search' : 'fa-box-open' }}" aria-hidden="true">
+                    </i>
+                </span>
+                <h3>{{ $hasFilters ? 'Nenhum artigo corresponde à pesquisa' : 'O seu catálogo começa aqui' }}</h3>
+                <p>{{ $hasFilters ? 'Experimente outro nome ou código, ou remova os filtros para ver todos os artigos.' : 'Adicione os serviços e produtos da sua empresa para organizar preços e preparar a facturação.' }}</p>@if($hasFilters)<button class="product-btn" wire:click="clearFilters">Limpar filtros</button>@else @can('create', \App\Models\Produto::class)<a class="product-btn primary" href="{{ route('produtos.create') }}">
+                <i class="fas fa-plus" aria-hidden="true">
+                </i> Criar primeiro artigo</a>
+                @endcan 
+                @endif
+            </div>
+        @endif
+    </section>
 </div>

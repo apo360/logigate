@@ -42,6 +42,7 @@
     </div>
 
     <div>
+        <p>Recebeu um código por WhatsApp? <a href="{{ route('cliente.portal.otp') }}">Validar código e definir senha</a>.</p>
         <p>Esqueceu sua senha? <a href="{{ route('cliente.portal.password.reset') }}">Clique aqui para recuperar</a>.</p>
         <p>Não tem uma conta? <a href="#">Contacte o seu despachante</a>.</p>
     </div>

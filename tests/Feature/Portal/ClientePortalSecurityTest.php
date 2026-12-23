@@ -65,7 +65,7 @@ class ClientePortalSecurityTest extends TestCase
 
         $this->actingAs($portal, 'cliente_portal')
             ->get(route('cliente.portal.processos.show', $ownProcesso->id))
-            ->assertRedirect(route('cliente.portal.dashboard'));
+            ->assertOk()->assertSee($ownProcesso->NrProcesso);
 
         $this->actingAs($portal, 'cliente_portal')
             ->get(route('cliente.portal.processos.show', $otherProcesso->id))
@@ -139,6 +139,122 @@ class ClientePortalSecurityTest extends TestCase
         $this->actingAs($portal, 'cliente_portal')
             ->post(route('cliente.portal.empresa-context.update'), ['empresa_id' => $unrelatedEmpresa->id])
             ->assertForbidden();
+    }
+
+    public function test_dashboard_counts_only_accessible_processes_and_shared_documents(): void
+    {
+        [$portal, $customer] = $this->createPortalUser('panel');
+        [, $other] = $this->createPortalUser('panel-other');
+        $processo = $this->createProcesso($customer, 'PANEL');
+        $this->createProcesso($other, 'HIDDEN');
+        $shared = $this->createProcessDocument($customer, $processo, 'shared-panel.pdf');
+        $this->createProcessDocument($customer, $processo, 'private-panel.pdf', ['visibilidade' => 'privado']);
+        $this->createProcessDocument($customer, $processo, 'confidential-panel.pdf', ['is_confidential' => true]);
+
+        $this->actingAs($portal, 'cliente_portal')->get(route('cliente.portal.dashboard'))
+            ->assertOk()->assertViewHas('processosCount', 1)->assertViewHas('documentosCount', 1)
+            ->assertSee($processo->NrProcesso)->assertSee($shared->nome_original)
+            ->assertDontSee('private-panel.pdf')->assertDontSee('confidential-panel.pdf');
+    }
+
+    public function test_search_and_state_filters_remain_scoped_to_customer_and_company(): void
+    {
+        [$portal, $customer] = $this->createPortalUser('search');
+        [, $other] = $this->createPortalUser('search-other');
+        $own = $this->createProcesso($customer, 'MATCH');
+        $own->forceFill(['RefCliente' => 'REF-PORTAL-42', 'Estado' => 'Aberto'])->saveQuietly();
+        $closed = $this->createProcesso($customer, 'CLOSED');
+        $closed->forceFill(['RefCliente' => 'REF-PORTAL-42', 'Estado' => 'Fechado'])->saveQuietly();
+        $foreign = $this->createProcesso($other, 'FOREIGN');
+        $foreign->forceFill(['RefCliente' => 'REF-PORTAL-42'])->saveQuietly();
+        $crossCompany = $this->createProcesso($customer, 'CROSS-COMPANY');
+        $crossCompany->forceFill(['empresa_id' => $other->empresa_id, 'RefCliente' => 'REF-PORTAL-42'])->saveQuietly();
+
+        $this->actingAs($portal, 'cliente_portal')
+            ->get(route('cliente.portal.processos.index', ['q' => 'REF-PORTAL-42', 'estado' => 'Aberto']))
+            ->assertOk()->assertSee($own->NrProcesso)->assertDontSee($closed->NrProcesso)
+            ->assertDontSee($foreign->NrProcesso)->assertDontSee($crossCompany->NrProcesso)
+            ->assertViewHas('processos', fn ($rows) => $rows->total() === 1);
+        $this->get(route('cliente.portal.processos.index', ['q' => 'nothing-matches']))
+            ->assertOk()->assertSee('Nenhum processo encontrado');
+        $this->get(route('cliente.portal.processos.show', $crossCompany->id))->assertNotFound();
+    }
+
+    public function test_process_documents_require_sharing_and_matching_parent(): void
+    {
+        [$portal, $customer] = $this->createPortalUser('process-docs');
+        [, $other] = $this->createPortalUser('process-docs-other');
+        $processo = $this->createProcesso($customer, 'DOCS');
+        $foreign = $this->createProcesso($other, 'FOREIGN-DOCS');
+        $shared = $this->createProcessDocument($customer, $processo, 'allowed-process.pdf');
+        $hidden = [
+            $this->createProcessDocument($customer, $processo, 'internal-process.pdf', ['visibilidade' => 'interno']),
+            $this->createProcessDocument($customer, $processo, 'secret-process.pdf', ['is_confidential' => true]),
+            $this->createProcessDocument($customer, $processo, 'mismatch-process.pdf', ['documentable_id' => $foreign->id]),
+            $this->createProcessDocument($customer, $foreign, 'foreign-parent.pdf'),
+        ];
+        $response = $this->actingAs($portal, 'cliente_portal')
+            ->get(route('cliente.portal.processos.show', $processo->id))->assertOk()->assertSee($shared->nome_original);
+        foreach ($hidden as $documento) {
+            $response->assertDontSee($documento->nome_original);
+            $this->get(route('cliente.portal.documentos.download', $documento->id))->assertForbidden();
+        }
+        $this->get(route('cliente.portal.documentos.index'))->assertOk()->assertSee($shared->nome_original);
+    }
+
+    public function test_shared_process_download_is_authorized_before_signing(): void
+    {
+        [$portal, $customer] = $this->createPortalUser('process-download');
+        $processo = $this->createProcesso($customer, 'DOWNLOAD');
+        $documento = $this->createProcessDocument($customer, $processo, 'download.pdf');
+        $storage = \Mockery::mock(\App\Application\Arquivo\Services\ArquivoStorageService::class);
+        $storage->shouldReceive('isConfigured')->once()->andReturnTrue();
+        $storage->shouldReceive('temporaryUrl')->once()->withArgs(fn ($path, $minutes) => $path->value() === $documento->storage_key && $minutes === 5)
+            ->andReturn('https://example.test/temporary-document');
+        $this->app->instance(\App\Application\Arquivo\Services\ArquivoStorageService::class, $storage);
+        $this->actingAs($portal, 'cliente_portal')->get(route('cliente.portal.documentos.download', $documento->id))
+            ->assertRedirect('https://example.test/temporary-document');
+        $processo->deleteQuietly();
+        $this->get(route('cliente.portal.documentos.download', $documento->id))->assertForbidden();
+    }
+
+    public function test_pagination_preserves_search_and_state_filters(): void
+    {
+        [$portal, $customer] = $this->createPortalUser('pagination');
+        for ($index = 0; $index < 16; $index++) {
+            $this->createProcesso($customer, 'PAGE-'.$index);
+        }
+
+        $this->actingAs($portal, 'cliente_portal')
+            ->get(route('cliente.portal.processos.index', ['q' => 'PAGE', 'estado' => 'Aberto']))
+            ->assertOk()->assertViewHas('processos', fn ($rows) => $rows->total() === 16
+                && $rows->count() === 15 && str_contains($rows->nextPageUrl(), 'q=PAGE')
+                && str_contains($rows->nextPageUrl(), 'estado=Aberto'));
+        $this->get(route('cliente.portal.processos.index', ['q' => 'PAGE', 'estado' => 'Aberto', 'page' => 2]))
+            ->assertOk()->assertViewHas('processos', fn ($rows) => $rows->currentPage() === 2 && $rows->count() === 1);
+    }
+
+    public function test_empty_dashboard_and_literal_search_characters(): void
+    {
+        [$portal, $customer] = $this->createPortalUser('empty');
+        $this->actingAs($portal, 'cliente_portal')->get(route('cliente.portal.dashboard'))
+            ->assertOk()->assertViewHas('processosCount', 0)->assertSee('Ainda não tem processos');
+        $this->createProcesso($customer, 'WILDCARD');
+        foreach (['%', '_', '!'] as $search) {
+            $this->get(route('cliente.portal.processos.index', ['q' => $search]))
+                ->assertOk()->assertViewHas('processos', fn ($rows) => $rows->total() === 0);
+        }
+    }
+
+    private function createProcessDocument(Customer $customer, Processo $processo, string $filename, array $overrides = []): DocumentoArquivo
+    {
+        return DocumentoArquivo::query()->create(array_merge([
+            'uuid' => (string) Str::uuid(), 'empresa_id' => $customer->empresa_id, 'customer_id' => $customer->id,
+            'processo_id' => $processo->id, 'contexto' => 'processo', 'documentable_type' => Processo::class,
+            'documentable_id' => $processo->id, 'categoria' => 'documentos', 'visibilidade' => 'cliente',
+            'is_confidential' => false, 'storage_disk' => 's3', 'storage_key' => 'logigate/empresas/test/'.$filename,
+            'nome_original' => $filename, 'mime_type' => 'application/pdf', 'extension' => 'pdf', 'size_bytes' => 100,
+        ], $overrides));
     }
 
     private function createPortalUser(string $suffix, array $portalOverrides = []): array
