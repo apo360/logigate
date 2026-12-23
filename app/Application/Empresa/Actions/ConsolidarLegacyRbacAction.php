@@ -13,13 +13,7 @@ final class ConsolidarLegacyRbacAction
 {
     public function execute(): array
     {
-        if (! app()->environment('testing') || DB::connection()->getDatabaseName() !== 'logigate_testing') {
-            throw new \RuntimeException('APP_ENV=testing and DB_DATABASE=logigate_testing required.');
-        }
-        if (DB::connection()->getDriverName() !== 'mysql'
-            || DB::selectOne('SELECT DATABASE() AS selected_database')->selected_database !== 'logigate_testing') {
-            throw new \RuntimeException('Connected database must be logigate_testing.');
-        }
+        \App\Support\LocalTestingDatabase::assertConnected();
         $counts = array_fill_keys(['Users processed', 'Team roles migrated', 'Direct permissions migrated',
             'Membership roles migrated', 'Ambiguous grants skipped', 'Conflicts skipped', 'Already migrated', 'Errors'], 0);
         User::query()->select('id')->orderBy('id')->chunkById(100, function ($users) use (&$counts): void {

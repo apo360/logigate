@@ -21,6 +21,7 @@
     function item(value) {
         if (!value || !code(value.codigo) || typeof value.descricao !== 'string') return null;
         return {
+            id: Number.isSafeInteger(Number(value.id)) && Number(value.id) > 0 ? Number(value.id) : null,
             codigo: code(value.codigo), descricao: value.descricao,
             iva: tax(value.impostos?.iva ?? value.iva),
             ieq: tax(value.impostos?.ieq ?? value.ieq),
@@ -51,38 +52,42 @@
     function readState(search) {
         const params = new URLSearchParams(search);
         return {
-            q: (params.get('termo') || '').slice(0, 100),
-            page: page(params.get('pagina')),
-            selected: code(params.get('codigo_pautal')),
-            searched: params.has('termo') || params.get('consulta') === '1'
+            q: (params.get('termo') || params.get('q') || '').slice(0, 100),
+            page: page(params.get('pagina') || params.get('page')),
+            selected: code((params.get('codigo_pautal') || params.get('codigo'))),
+            searched: params.has('termo') || params.has('q') || params.get('consulta') === '1'
         };
     }
-    function consultationURL(base, state, selected = state.selected) {
+    function consultationURL(base, state, selected = state.selected, selectedId = null) {
         const url = new URL(base, 'https://logigate.invalid');
-        ['termo', 'pagina', 'consulta', 'codigo_pautal'].forEach(key => url.searchParams.delete(key));
-        if (state.searched) { url.searchParams.set('termo', state.q || ''); url.searchParams.set('consulta', '1'); }
-        if (page(state.page) > 1) url.searchParams.set('pagina', String(page(state.page)));
-        if (code(selected)) url.searchParams.set('codigo_pautal', code(selected));
+        ['termo', 'pagina', 'consulta', 'codigo_pautal', 'q', 'page', 'codigo', 'pauta_id'].forEach(key => url.searchParams.delete(key));
+        if (state.searched) { url.searchParams.set('q', state.q || ''); }
+        if (page(state.page) > 1) url.searchParams.set('page', String(page(state.page)));
+        if (code(selected)) {
+            url.searchParams.set('codigo', code(selected));
+            if (Number.isSafeInteger(Number(selectedId)) && Number(selectedId) > 0) url.searchParams.set('pauta_id', String(selectedId));
+        }
         return url.pathname + url.search + url.hash;
     }
     function marketplaceURL(base, selected, state) {
         const url = new URL(base, 'https://logigate.invalid');
         const valid = item(selected);
         if (valid) {
-            url.searchParams.set('codigo_pautal', valid.codigo);
-            url.searchParams.set('mercadoria', valid.descricao.slice(0, 1000));
+            url.searchParams.set('codigo', valid.codigo);
+            url.searchParams.set('mercadoria_descricao', valid.descricao.slice(0, 1000));
+            if (Number.isInteger(Number(selected.id)) && Number(selected.id) > 0) url.searchParams.set('pauta_id', String(selected.id));
         }
-        if (state?.searched) url.searchParams.set('pauta_termo', state.q || '');
-        url.searchParams.set('pauta_pagina', String(page(state?.page)));
+        if (state?.searched) url.searchParams.set('pauta_q', state.q || '');
+        url.searchParams.set('pauta_page', String(page(state?.page)));
         return url.pathname + url.search;
     }
     function marketContext(search) {
         const params = new URLSearchParams(search);
         return {
-            codigo: code(params.get('codigo_pautal')),
-            q: (params.get('pauta_termo') || '').slice(0, 100),
-            page: page(params.get('pauta_pagina')),
-            searched: params.has('pauta_termo')
+            codigo: code((params.get('codigo_pautal') || params.get('codigo'))),
+            q: ((params.get('pauta_q') || params.get('pauta_termo')) || '').slice(0, 100),
+            page: page((params.get('pauta_page') || params.get('pauta_pagina'))),
+            searched: params.has('pauta_q') || params.has('pauta_termo')
         };
     }
     const api = { escape, code, page, tax, item, collection, normalizedCode, searchURL, readState, consultationURL, marketplaceURL, marketContext };

@@ -40,6 +40,7 @@ class ActiveTenantContextTest extends TestCase
         $app = new \Illuminate\Foundation\Application(dirname(__DIR__, 2));
         Container::setInstance($app);
         Facade::setFacadeApplication($app);
+        $app->instance('env', 'testing');
         $app->instance('config', new Repository(['audit' => ['enabled' => false]]));
         $team = null;
         $registrar = Mockery::mock(\Spatie\Permission\PermissionRegistrar::class);
@@ -73,7 +74,7 @@ class ActiveTenantContextTest extends TestCase
         $this->user->shouldReceive('getAllPermissions')->andReturn(collect([(object) ['name' => 'arquivo.manage']]));
         $this->user->shouldReceive('hasPermissionTo')->andReturnUsing(fn ($name) => in_array($name, ['arquivo.manage', 'produtos.view', 'empresas.view', 'empresas.update', 'empresas.delete'], true));
         $this->authenticated = $this->user;
-        $auth = Mockery::mock();
+        $auth = Mockery::mock(\Illuminate\Contracts\Auth\Factory::class, \Illuminate\Contracts\Auth\Guard::class);
         $auth->shouldReceive('user')->andReturnUsing(fn () => $this->authenticated);
         Auth::swap($auth);
     }
@@ -218,7 +219,7 @@ class ActiveTenantContextTest extends TestCase
         $documento = (new DocumentoArquivo())->forceFill([
             'empresa_id' => 22, 'customer_id' => 9,
             'documentable_type' => Customer::class, 'documentable_id' => 9,
-            'visibilidade' => 'portal',
+            'contexto' => 'customer', 'visibilidade' => 'portal',
         ]);
         $this->authenticated = $portal;
         $this->session->put('empresa_id', 11);

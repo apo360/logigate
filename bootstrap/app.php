@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
     // MIDDLEWARES
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->web(append: [\App\Http\Middleware\ValidarSessaoHonga::class, \App\Http\Middleware\SetCompanyPermissionTeam::class]);
+        $middleware->web(append: [\App\Http\Middleware\ValidarSessaoHonga::class, \App\Http\Middleware\SetCompanyPermissionTeam::class, \App\Http\Middleware\EnsureModuleEntitlement::class]);
         $middleware->validateCsrfTokens(except: ['honga-auth/webhook', 'webhooks/honga-yetu']);
         $middleware->prependToPriorityList(
             \Illuminate\Routing\Middleware\SubstituteBindings::class,

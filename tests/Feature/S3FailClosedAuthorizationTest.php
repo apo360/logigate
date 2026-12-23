@@ -247,6 +247,7 @@ class S3FailClosedAuthorizationTest extends TestCase
     public function test_real_http_permission_denials_and_foreign_binding_return_expected_status(): void
     {
         extract($this->matrix());
+        $this->grantModuleAccess($a);
         (new \ReflectionProperty(app(), 'isRunningInConsole'))->setValue(app(), false);
         foreach (['processo' => 'processos.show', 'licenciamento' => 'licenciamentos.show', 'customer' => 'customers.show'] as $name => $route) {
             $this->get(route($route, $resources[$a->id][$name]->id))->assertForbidden();

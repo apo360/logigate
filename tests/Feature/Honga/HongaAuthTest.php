@@ -16,7 +16,7 @@ class HongaAuthTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->assertSame('logigate_testing', config('database.connections.mysql.database'));
+        $this->assertSame(getenv('V1_TEST_DATABASE') ?: 'logigate_testing', config('database.connections.mysql.database'));
         config(['honga.url' => 'https://central.test', 'honga.client_id' => 'aduaneiro',
             'honga.client_secret' => 'client-secret', 'honga.local_login' => false]);
         Http::preventStrayRequests();

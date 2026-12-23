@@ -30,6 +30,7 @@ class MercadoriaAuditContractsTest extends IsolatedDatabaseTestCase
         foreach ($permissions as $permission) { Permission::findOrCreate($permission, 'web'); }
         $user->syncPermissions($permissions);
         PautaAduaneira::firstOrCreate(['codigo' => '0203.11.00'], ['descricao' => 'Carnes', 'uq' => 'kg', 'rg' => 0, 'sadc' => 0, 'ua' => 0, 'iva' => 0, 'ieq' => 0, 'requisitos' => '0', 'observacao' => '0']);
+        $license->update(['tipo_declaracao' => '4']);
         return [$license, $process];
     }
 

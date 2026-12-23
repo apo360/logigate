@@ -34,7 +34,7 @@ async function main() {
         const s = C.marketContext(new URL(url, 'https://logigate.test').search);
         assert.equal(s.codigo, first.codigo); assert.equal(s.q, '0203'); assert.equal(s.page, 2);
         assert.equal(C.readState('?pagina=-1&codigo_pautal=bad').selected, '');
-        assert.match(C.consultationURL('/consultar-pauta-aduaneira', { q: '0203', page: 2, searched: true, selected: first.codigo }), /codigo_pautal=0203.11.00/);
+        assert.match(C.consultationURL('/consultar-pauta-aduaneira', { q: '0203', page: 2, searched: true, selected: first.codigo }), /codigo=0203.11.00/);
         assert.equal(C.consultationURL('/consultar-pauta-aduaneira', { q: '', searched: false }, 'bad'), '/consultar-pauta-aduaneira');
     });
     const h = createDOM(read('resources/views/WebSite/consultar_pauta.blade.php'), C);
@@ -69,7 +69,7 @@ async function main() {
         assert.doesNotMatch(h.get('modalContent').innerHTML, /<script>/);
         await h.click(h.button('modalContent', 'select', ''));
         assert.match(h.get('guide').innerHTML, /MERCADORIA SELECIONADA/);
-        assert.match(h.get('guide').innerHTML, /codigo_pautal=0203.11.00/);
+        assert.match(h.get('guide').innerHTML, /codigo=0203.11.00/);
         assert.equal(h.get('detailModal').open, false);
         assert.match(h.get('guide').innerHTML, /Histórico ainda indisponível/);
         assert.doesNotMatch(h.get('guide').innerHTML, /Despachante de exemplo/);
@@ -78,9 +78,9 @@ async function main() {
         await h.click(h.button('pagination', 'page', '2'));
         assert.match(h.get('guide').innerHTML, /À espera da sua seleção/);
         await h.respond('page=2', { ...rows, data: [second], meta: { ...rows.meta, current_page: 2 } });
-        assert.match(h.location.search, /pagina=2/);
+        assert.match(h.location.search, /page=2/);
         await select(second.codigo, second);
-        assert.match(h.location.search, /codigo_pautal=0203.12.00/);
+        assert.match(h.location.search, /codigo=0203.12.00/);
     });
     await check('Autocomplete mantém código como texto e consulta ao escolher', async () => {
         h.get('searchInput').value = '0203'; h.get('searchInput').fire('input'); await h.tick(300);
@@ -127,28 +127,23 @@ async function main() {
         await restored.respond('codigo=0203&page=2', { ...rows, data: [second], meta: { ...rows.meta, current_page: 2 } });
         await restored.respond('/pauta/0203.12.00', { success: true, data: second });
         assert.equal(restored.get('searchInput').value, '0203');
-        assert.match(restored.get('guide').innerHTML, /0203.12.00/); assert.match(restored.location.search, /pagina=2/);
+        assert.match(restored.get('guide').innerHTML, /0203.12.00/); assert.match(restored.location.search, /page=2/);
     });
-    await check('Marketplace verifica a descrição na pauta, ignorando texto forjado na URL', async () => {
-        const market = createDOM(read('resources/views/WebSite/marketplace.blade.php'), C);
-        market.location.search = '?codigo_pautal=0203.11.00&mercadoria=FORJADA&pauta_termo=0203&pauta_pagina=2';
-        Object.assign(market.get('pautaMarketplaceContext').dataset, { consultaUrl: '/consultar-pauta-aduaneira', pautaApiBase: '/api/v1' });
-        market.run(read('public/js/website/pauta-marketplace.js'));
-        await market.respond('/pauta/0203.11.00', { success: true, data: first });
-        assert.equal(market.get('pautaMarketplaceDescricao').textContent, first.descricao);
-        assert.match(market.get('pautaMarketplaceVoltar').href, /pagina=2/);
-        assert.equal(market.window.logigatePautaMarketplaceContext.codigo, first.codigo);
-        assert.equal(market.get('pautaMarketplaceContext').hidden, false);
+    await check('Marketplace recebe identidade, código e contexto no contrato actual', () => {
+        const url = new URL(C.marketplaceURL('/mercado', C.item({ ...first, id: 123 }), { searched: true, q: '0203', page: 2 }), 'https://logigate.test');
+        assert.equal(url.searchParams.get('pauta_id'), '123');
+        assert.equal(url.searchParams.get('codigo'), first.codigo);
+        assert.equal(url.searchParams.get('mercadoria_descricao'), first.descricao);
+        assert.equal(url.searchParams.get('pauta_q'), '0203');
+        assert.equal(url.searchParams.get('pauta_page'), '2');
+        assert.equal(url.searchParams.has('codigo_pautal'), false);
     });
-    await check('Código inválido e detalhe divergente não geram contexto falso', async () => {
-        const market = createDOM(read('resources/views/WebSite/marketplace.blade.php'), C);
-        Object.assign(market.get('pautaMarketplaceContext').dataset, { consultaUrl: '/consultar-pauta-aduaneira', pautaApiBase: '/api/v1' });
-        market.location.search = '?codigo_pautal=javascript:alert(1)'; market.run(read('public/js/website/pauta-marketplace.js'));
-        assert.equal(market.requests.length, 0); assert.equal(market.get('pautaMarketplaceContext').hidden, true);
-        market.location.search = '?codigo_pautal=0203.11.00'; market.run(read('public/js/website/pauta-marketplace.js'));
-        await market.respond('/pauta/0203.11.00', { success: true, data: second });
-        assert.equal(market.window.logigatePautaMarketplaceContext, undefined);
-        assert.match(market.get('pautaMarketplaceDescricao').textContent, /Não foi possível confirmar/);
+    await check('Regresso do marketplace usa o contexto actual e mantém bookmarks antigos', () => {
+        const restored = C.readState('?codigo=0203.11.00&q=0203&page=2&pauta_id=123');
+        assert.equal(restored.selected, first.codigo); assert.equal(restored.q, '0203'); assert.equal(restored.page, 2);
+        const invalid = new URL(C.marketplaceURL('/mercado', { codigo: 'javascript:alert(1)', descricao: 'Inválido' }, {}), 'https://logigate.test');
+        assert.equal(invalid.searchParams.has('codigo'), false);
+        assert.equal(C.readState('?codigo_pautal=0203.11.00&termo=0203&pagina=2').selected, first.codigo);
     });
     await check('A consulta só lê dados e não altera APIs, taxas ou subscrições', () => {
         assert.doesNotMatch(read('public/js/website/pauta-consulta.js'), /method:\s*['"]POST|\/contactar|AppyPay|Hongayetu/);

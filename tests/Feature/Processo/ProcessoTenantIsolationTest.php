@@ -15,6 +15,7 @@ class ProcessoTenantIsolationTest extends TestCase
     public function test_tenant_cannot_access_or_operate_on_another_tenant_process(): void
     {
         [$tenantAUser, $tenantAEmpresa] = $this->createTenant('A');
+        $this->grantModuleAccess($tenantAEmpresa, ['processos', 'declaracoes']);
         [$tenantBUser, $tenantBEmpresa] = $this->createTenant('B');
         [$estanciaId, $tipoProcessoId] = $this->createLookupData();
 

@@ -79,7 +79,8 @@ class BillingMaturityAuditTest extends TestCase
         [$user, $empresa] = $this->createTenant($suffix);
         $this->signInTenant($user);
         CompanyRbac::within($empresa->id, function () use ($user, $empresa) {
-            $role = Role::create(['name' => 'Administrador', 'guard_name' => 'web', 'empresa_id' => $empresa->id]);
+            $role = new Role(['name' => 'Administrador', 'guard_name' => 'web', 'empresa_id' => $empresa->id]);
+            $role->save();
             $user->assignRole($role);
         });
         $plan = Plano::create(['nome' => 'Pago', 'descricao' => 'Fixture', 'codigo' => 'plan-'.$suffix, 'preco_mensal' => 1000, 'preco_trimestral' => 2800, 'preco_semestral' => 5000, 'preco_anual' => 9000, 'status' => 'activo', 'limite_utilizadores' => 5, 'limite_processos' => 100, 'limite_armazenamento_gb' => 1]);

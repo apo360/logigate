@@ -8,9 +8,14 @@
     const chapterName = codigo => chapters.find(chapter => chapter[0] === codigo.slice(0, 2))?.[1] || '';
     const storageKey = 'logigate.pauta.consulta.v1';
     let state = C.readState(location.search), selected = null, detail = null, requestId = 0, detailId = 0, suggestionId = 0;
+    let serverSelection = null, serverGuide = '';
+    try {
+        serverSelection = C.item(JSON.parse($('pauta-bootstrap').textContent).selection);
+        if (serverSelection && serverSelection.codigo === state.selected) { selected = serverSelection; serverGuide = $('guide').innerHTML; }
+    } catch {}
     let searchController, detailController, suggestionController, debounce, opener;
     function store() {
-        const url = C.consultationURL(config.consultaUrl, state, selected?.codigo);
+        const url = C.consultationURL(config.consultaUrl, state, selected?.codigo, selected?.id);
         history.replaceState(null, '', url);
         try { sessionStorage.setItem(storageKey, JSON.stringify({ q: state.q, page: state.page, searched: state.searched, selected: selected?.codigo || '' })); } catch {}
     }
@@ -34,6 +39,7 @@
         return '<div class="guide-header"><p class="eyebrow">O PRÓXIMO PASSO</p><div><h2>O seu guia de consulta</h2><span aria-hidden="true">↗</span></div></div>';
     }
     function renderGuide() {
+        if (selected && serverSelection && selected.codigo === serverSelection.codigo && selected.id === serverSelection.id && serverGuide) { $('guide').innerHTML = serverGuide; return; }
         if (!selected) {
             $('guide').innerHTML = guideHeader() + '<div class="guide-body guide-empty"><span class="pill">À espera da sua seleção</span><h3>Uma consulta que continua consigo.</h3><p>Ao escolher uma mercadoria, o guia acompanha o seu código e ajuda-o a avançar.</p><ol class="guide-steps"><li><span>1</span><div><strong>Identifique a mercadoria</strong><p>Pesquise e explore o detalhe.</p></div></li><li><span>2</span><div><strong>Valide o enquadramento</strong><p>Confira taxas, unidades e requisitos.</p></div></li><li><span>3</span><div><strong>Encontre apoio</strong><p>Continue para o marketplace com contexto.</p></div></li></ol></div><div class="guide-foot">O contexto surge depois de selecionar uma mercadoria.</div>';
             return;
@@ -101,7 +107,7 @@
     }
     async function restoreSelection(codigo, version) {
         try {
-            const value = await getDetail(codigo, searchController.signal);
+            const value = serverSelection && serverSelection.codigo === codigo ? serverSelection : await getDetail(codigo, searchController.signal);
             if (version !== requestId) return;
             selected = value; state.selected = value.codigo; renderGuide();
             if (lastResults) displayResults(lastResults);

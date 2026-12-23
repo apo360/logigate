@@ -17,7 +17,7 @@ class QuickCustomerModalTest extends TestCase
 
     public function test_opening_modal_preserves_the_locked_company_snapshot(): void
     {
-        $this->assertSame('logigate_testing', config('database.connections.mysql.database'));
+        $this->assertSame(getenv('V1_TEST_DATABASE') ?: 'logigate_testing', config('database.connections.mysql.database'));
         $user = User::create(['name' => 'Modal test', 'email' => Str::uuid().'@example.test', 'password' => 'password']);
         $empresa = Empresa::create(['Empresa' => 'Modal '.Str::uuid(), 'NIF' => (string) random_int(1000000000, 9999999999), 'Endereco_completo' => 'Luanda']);
         $user->empresas()->attach($empresa->id);

@@ -12,7 +12,12 @@ use Tests\Support\IsolatedDatabaseTestCase;
 
 class MarketplaceExperienceTest extends IsolatedDatabaseTestCase
 {
+    use \Tests\Feature\Processo\ProcessoTestFixtures;
+    use \Tests\Feature\Licenciamento\LicenciamentoTestSupport;
+
     private MarketplaceExperience $service;
+    private array $tenants = [];
+    private $license;
 
     protected function setUp(): void
     {
@@ -21,7 +26,12 @@ class MarketplaceExperienceTest extends IsolatedDatabaseTestCase
         config(['marketplace.catalogue_revision' => 'reviewed-test-v1', 'session.driver' => 'array', 'cache.default' => 'array', 'mail.default' => 'array']);
         Http::preventStrayRequests(); Mail::fake();
         $this->service = app(MarketplaceExperience::class);
-        DB::table('empresas')->insert([['id' => 1, 'Designacao' => 'Despachante Oficial', 'ativo' => 1], ['id' => 2, 'Designacao' => 'Outro', 'ativo' => 1]]);
+        DB::table('paises')->insert(['id' => 1, 'codigo' => 'AO']);
+        foreach ([1, 2] as $id) { $this->tenants[$id] = $this->createTenant('MARKET-'.$id, $id);
+            DB::table('empresas')->where('id', $id)->update(['Designacao' => $id === 1 ? 'Despachante Oficial' : 'Outro', 'ativo' => 1]); }
+        foreach (range(1, 10) as $id) {
+            $this->license = $this->createLicenciamentoFor($this->tenants[1][1], $this->tenants[1][0], 'MARKET-LIC-'.$id);
+        }
         DB::table('pauta_aduaneira')->insert(['id' => 1, 'codigo' => '0203.11.00', 'descricao' => 'Mercadoria de teste']);
     }
 
@@ -32,15 +42,21 @@ class MarketplaceExperienceTest extends IsolatedDatabaseTestCase
 
     private function operation(int $id, array $attributes = [], array $goods = []): void
     {
-        DB::table('processos')->insert(array_merge(['id' => $id, 'empresa_id' => 1, 'customer_id' => 2, 'Estado' => 'Finalizado', 'DataAbertura' => '2026-08-01', 'DataFecho' => '2026-08-15'], $attributes));
+        $tenant = $this->tenants[$attributes['empresa_id'] ?? 1];
+        [$office, $type] = $this->createLookupData();
+        $process = $this->createProcesso($tenant[1], $tenant[0], $this->license->cliente, $this->license->exportador, $office, $type,
+            array_merge(['Estado' => 'Finalizado', 'DataAbertura' => '2026-08-01', 'DataFecho' => '2026-08-15'], $attributes));
+        DB::table('processos')->where('id', $process->id)->update(['id' => $id]);
+        self::assertTrue(DB::table('processos')->where('id', $id)->exists());
+        if (array_key_exists('deleted_at', $attributes)) { DB::table('processos')->where('id', $id)->update(['deleted_at' => $attributes['deleted_at']]); }
         DB::table('mercadorias')->insert(array_merge(['Fk_Importacao' => $id, 'pauta_aduaneira_id' => 1, 'codigo_pautal_snapshot' => '0203.11.00', 'pauta_snapshot_at' => '2026-08-01'], $goods));
     }
 
     public function test_projection_counts_distinct_eligible_processes_and_never_licenses_or_customer_as_provider(): void
     {
         $profile = $this->profile(['published' => true]);
-        $this->operation(1, [], ['licenciamento_id' => 10]);
-        DB::table('mercadorias')->insert(['Fk_Importacao' => 1, 'licenciamento_id' => 10, 'pauta_aduaneira_id' => 1, 'codigo_pautal_snapshot' => '0203.11.00', 'pauta_snapshot_at' => '2026-08-01']);
+        $this->operation(1, [], ['licenciamento_id' => $this->license->id]);
+        DB::table('mercadorias')->insert(['Fk_Importacao' => 1, 'licenciamento_id' => $this->license->id, 'pauta_aduaneira_id' => 1, 'codigo_pautal_snapshot' => '0203.11.00', 'pauta_snapshot_at' => '2026-08-01']);
         $this->operation(2, ['DataFecho' => '2026-09-15']);
         $this->operation(3, ['Estado' => 'Cancelado']);
         $this->operation(4, ['Estado' => 'Aberto']);
@@ -106,7 +122,8 @@ class MarketplaceExperienceTest extends IsolatedDatabaseTestCase
     public function test_no_prefix_broadening_and_stable_ranking(): void
     {
         $first = $this->profile(['published' => true]); $this->operation(1); $this->service->refresh($first);
-        DB::table('empresas')->insert(['id' => 3, 'Designacao' => 'Praticante', 'ativo' => 1]);
+        $this->tenants[3] = $this->createTenant('MARKET-3', 3);
+        DB::table('empresas')->where('id', 3)->update(['Designacao' => 'Praticante', 'ativo' => 1]);
         $second = $this->profile(['empresa_id' => 3, 'published' => true]);
         $this->operation(2, ['empresa_id' => 3]); $this->service->refresh($second);
         self::assertSame([$first->id, $second->id], $this->service->search(PautaAduaneira::find(1), [])['profiles']->pluck('id')->all());
@@ -127,7 +144,8 @@ class MarketplaceExperienceTest extends IsolatedDatabaseTestCase
     {
         $first = $this->profile(['published' => true, 'public_location' => 'Luanda']);
         $this->operation(1); $this->service->refresh($first);
-        DB::table('empresas')->insert(['id' => 3, 'Designacao' => 'Praticante', 'ativo' => 1]);
+        $this->tenants[3] = $this->createTenant('MARKET-3', 3);
+        DB::table('empresas')->where('id', 3)->update(['Designacao' => 'Praticante', 'ativo' => 1]);
         $second = $this->profile(['empresa_id' => 3, 'published' => true, 'public_location' => 'Luanda']);
         $this->operation(2, ['empresa_id' => 3, 'DataFecho' => '2026-08-10']);
         $this->operation(3, ['empresa_id' => 3, 'DataFecho' => '2026-09-10']);

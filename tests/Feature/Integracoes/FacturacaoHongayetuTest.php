@@ -53,6 +53,11 @@ class FacturacaoHongayetuTest extends TestCase
         ]));
         $this->actor = $this->adminForEmpresa($this->empresa);
         $this->actingAs($this->actor);
+        \App\Support\TenantContext::setEmpresa($this->actor, $this->empresa);
+        foreach (['empresas.update', 'customers.view', 'customers.create', 'customers.update', 'produtos.view', 'invoices.view', 'invoices.create', 'invoices.update'] as $name) {
+            \Spatie\Permission\Models\Permission::findOrCreate($name, 'web');
+            $this->actor->givePermissionTo($name);
+        }
 
         Config::set('hongayetu_facturacao.api_url', 'https://fake.test/logigate/v1');
         Config::set('hongayetu_facturacao.api_token', 'fake-token-testing');
@@ -249,7 +254,7 @@ class FacturacaoHongayetuTest extends TestCase
             'CompanyName' => 'Cliente Sem Hongayetu',
             'empresa_id' => $this->empresa->id,
         ]);
-        $this->assertSame(0, ExternalCustomerMapping::query()->count());
+        $this->assertSame(0, ExternalCustomerMapping::query()->where('empresa_id', $this->empresa->id)->count());
     }
 
     public function test_criar_cliente_com_integracao_activa_sincroniza_e_grava_mapping(): void
@@ -479,12 +484,13 @@ class FacturacaoHongayetuTest extends TestCase
         $produto = $this->produto('Serviço Local', 2500, null);
 
         Livewire::test(FacturacaoHongayetuEmitirFt::class)
+            ->call('openProdutoModal', 0)
             ->assertSee('Serviço Local')
             ->call('selectProdutoServico', 0, 'product:' . $produto->id)
             ->assertSet('form.linhas.0.descricao', 'Serviço Local')
             ->assertSet('form.linhas.0.preco', 2500.0)
             ->assertSet('form.linhas.0.external_artigo_id', '')
-            ->assertSee('Este produto/serviço ainda não tem artigo externo mapeado.');
+            ->assertSee('Este item ainda não tem artigo externo mapeado.');
     }
 
     public function test_emitir_ft_exige_confirmacao_e_linha_com_artigo_externo(): void
@@ -683,6 +689,13 @@ class FacturacaoHongayetuTest extends TestCase
             'ativo' => true,
         ]);
 
+        if ($externalArtigoId !== null) {
+            \App\Models\ExternalProductMapping::create([
+                'empresa_id' => $this->empresa->id, 'empresa_integracao_id' => $this->integration()->id,
+                'produto_id' => $produto->id, 'provider' => 'hongayetu_facturacao', 'product_type' => 'S',
+                'external_product_id' => $externalArtigoId, 'synced_at' => now(),
+            ]);
+        }
         return $produto->refresh();
     }
 
@@ -695,7 +708,7 @@ class FacturacaoHongayetuTest extends TestCase
         ]);
 
         $empresa->users()->attach($user->id, ['conta' => $empresa->conta]);
-        $user->assignRole($this->role('Administrador'));
+        \App\Support\CompanyRbac::within($empresa->id, fn () => $user->assignRole($this->role('Administrador')));
 
         return $user->refresh();
     }
@@ -703,8 +716,8 @@ class FacturacaoHongayetuTest extends TestCase
     private function role(string $name): Role
     {
         return Role::query()->firstOrCreate([
-            'name' => $name,
-            'guard_name' => 'web',
+            'name' => $name, 'guard_name' => 'web',
+            'empresa_id' => \App\Support\CompanyRbac::activate(),
         ]);
     }
 
@@ -718,7 +731,7 @@ class FacturacaoHongayetuTest extends TestCase
 
         if ($appEnv !== 'testing'
             || $connection !== 'mysql'
-            || $database !== 'logigate_testing'
+            || $database !== (getenv('V1_TEST_DATABASE') ?: 'logigate_testing')
             || $filesystem !== 'local'
             || ($awsBucket !== null && trim($awsBucket) !== '')
         ) {

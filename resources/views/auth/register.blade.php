@@ -184,17 +184,20 @@
                     <div class="plan-card bg-gradient-to-r from-blue-50 to-white p-5 rounded-xl mb-6">
                         @php 
                             use Illuminate\Support\Str; 
-                            $modalidade = $request->query('modalidade', 'monthly');
-                            $planID = $request->query('plano');
+                            $modalidade = request()->query('modalidade', 'monthly');
+                            $planID = request()->query('plano');
                             $planoSelecionado = App\Models\Plano::where('id', $planID)->first();
 
-                            $price = match ($modalidade) {
+                            $price = $planoSelecionado ? match ($modalidade) {
                                 'monthly'   => $planoSelecionado->preco_mensal,
                                 'semestral' => $planoSelecionado->preco_semestral,
                                 'annual'    => $planoSelecionado->preco_anual,
-                            };
+                                'trimestral' => $planoSelecionado->preco_trimestral,
+                                default => $planoSelecionado->preco_mensal,
+                            } : null;
 
                         @endphp
+                        @if($planoSelecionado)
                         <div class="flex justify-between items-start mb-4">
                             <div>
                                 <h3 class="text-lg font-bold text-gray-900">{{$planoSelecionado->nome}}</h3>
@@ -217,8 +220,10 @@
                                 <i class="fas fa-exchange-alt mr-1"></i> Alterar Plano
                             </button>
                         </div>
+                    @else
+                        <p>Escolha um plano para concluir o registo.</p>
+                    @endif
                     </div>
-                    
                     <!-- Teste Grátis -->
                     <div class="bg-green-50 border border-green-200 rounded-xl p-4 mb-6">
                         <div class="flex items-start">
@@ -323,7 +328,7 @@
                     <form  class="space-y-6" method="POST" action="{{ route('register') }}" enctype="multipart/form-data">
                         @csrf
                         <!-- Plano Hidden -->
-                        <input type="hidden" id="plano_id" name="plano_id" value="{{$planoSelecionado->id}}">
+                        <input type="hidden" id="plano_id" name="plano_id" value="{{ $planoSelecionado?->id ?? '' }}">
                         
                         <!-- Modalidade Hidden -->
                         <input type="hidden" id="modalidade_pagamento" name="modalidade_pagamento" value="{{$modalidade}}">

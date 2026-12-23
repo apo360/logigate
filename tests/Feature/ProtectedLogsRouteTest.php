@@ -12,6 +12,7 @@ use Tests\TestCase;
 class ProtectedLogsRouteTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Feature\Processo\ProcessoTestFixtures;
 
     public function test_logs_route_requires_authenticated_user(): void
     {
@@ -29,19 +30,16 @@ class ProtectedLogsRouteTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_logs_route_allows_admins_with_viewlogs_gate(): void
+    public function test_company_admin_cannot_read_unscoped_platform_logs(): void
     {
-        $user = User::factory()->create();
-        $adminRole = Role::findOrCreate('Administrador');
-        $user->assignRole($adminRole);
-
-        File::ensureDirectoryExists(storage_path('logs'));
-        File::put(storage_path('logs/laravel.log'), "security test log line\n");
-
+        [$user, $empresa] = $this->createTenant('LOGS');
+        $this->signInTenant($user);
+        \App\Support\CompanyRbac::within($empresa->id, function () use ($user, $empresa) {
+            $role = new Role(['name' => 'Administrador', 'guard_name' => 'web', 'empresa_id' => $empresa->id]);
+            $role->save();
+            $user->assignRole($role);
+        });
         Sanctum::actingAs($user);
-
-        $this->getJson('/api/log-alert')
-            ->assertOk()
-            ->assertJsonPath('logs.0', 'security test log line');
+        $this->getJson('/api/log-alert')->assertForbidden();
     }
 }

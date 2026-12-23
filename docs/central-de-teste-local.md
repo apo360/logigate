@@ -119,3 +119,10 @@ A mudança para a porta 8000 foi verificada com o OAuth (novo callback aceite), 
 ## Prova na main e porta 8000 — 23/12/2026
 
 O [relatório dos testes na main de 23/12/2026](resultados-testes-main-2026-12-23.md) regista a entrada pela Honga Yetu, a ligação da Filial Main, o pagamento simulado de 17.100 AOA para o próximo período e a emissão, descarga do PDF e anulação da FT EPMD12026/1 pelo SDK. Inclui os resultados observados nos dois sistemas, os avisos entregues e os limites desta execução, sem credenciais.
+
+
+## Bateria ampla e testes de volume — 23/12/2026
+
+O [relatório dos testes em massa](resultados-testes-massa-2026-12-23.md) reúne os cenários de importação de 1.000 clientes, conversão de 100 licenciamentos com 300 mercadorias, concorrência e a bateria automatizada dos módulos, incluindo utilizadores e permissões. Apresenta os resultados aprovados, as falhas de preparação, os comportamentos por investigar e os casos ignorados. O executor `tools/testar-modulos.php` usa bases privadas isoladas; não executar a suite antiga directamente sobre a base usada pelo servidor local.
+
+Após as correcções, a bateria ficou com **643 testes, 639 aprovados, zero falhas, zero erros, quatro ignorados e 4.776 asserções**, além das 15 verificações JavaScript aprovadas. O relatório distingue este resultado do histórico inicial e regista a comparação dos conteúdos das 120 tabelas de origem e dos hashes da configuração, sem diferenças.

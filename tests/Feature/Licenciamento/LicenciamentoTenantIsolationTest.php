@@ -17,6 +17,7 @@ class LicenciamentoTenantIsolationTest extends TestCase
     public function test_tenant_user_can_open_crud_pages_for_own_licenciamento(): void
     {
         [$user, $empresa] = $this->createTenant('FT-LIC-OWN');
+        $this->grantModuleAccess($empresa);
         $this->grantLicenciamentoPermissions($user);
         $licenciamento = $this->createLicenciamentoFor($empresa, $user, 'FT-LIC-OWN');
 

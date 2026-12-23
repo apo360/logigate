@@ -29,13 +29,31 @@ trait ProcessoTestFixtures
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
-    private function createTenant(string $suffix): array
+    private function grantModuleAccess(Empresa $empresa, array $codes = ['processos', 'licenciamentos', 'clientes']): void
+    {
+        $plan = \App\Models\Plano::create(['nome' => 'Contrato fictício QA', 'codigo' => 'qa-'.bin2hex(random_bytes(5)),
+            'descricao' => 'Fixture de autorização', 'preco_mensal' => 0, 'preco_anual' => 0]);
+        $sub = \App\Models\Subscricao::create(['empresa_id' => $empresa->id, 'plano_id' => $plan->id, 'tipo_plano' => 'QA',
+            'modalidade_pagamento' => 'monthly', 'valor_pago' => 0, 'data_subscricao' => now(),
+            'data_inicio' => now()->subDay(), 'data_expiracao' => now()->addMonth(), 'status' => 'ativa']);
+        foreach ($codes as $code) {
+            $names = (array) config('navigation.module_codes.'.$code);
+            $module = \App\Models\Module::whereIn('module_name', $names)->first()
+                ?? \App\Models\Module::create(['module_name' => $names[0], 'price' => 0]);
+            $plan->modulos()->attach($module->id);
+            \App\Models\ActivatedModule::create(['empresa_id' => $empresa->id, 'module_id' => $module->id,
+                'subscricao_id' => $sub->id, 'active' => true, 'activation_date' => now()->subDay(), 'data_expiracao' => $sub->data_expiracao]);
+        }
+    }
+
+    private function createTenant(string $suffix, ?int $fixedId = null): array
     {
         $user = User::factory()->create([
             'email' => 'processo-' . strtolower($suffix) . '@example.com',
         ]);
 
         $empresaId = DB::table('empresas')->insertGetId([
+            ...($fixedId !== null ? ['id' => $fixedId] : []),
             'CodFactura' => 'CF-' . $suffix,
             'CodProcesso' => 'CP-' . $suffix,
             'Empresa' => 'Empresa Processo ' . $suffix,

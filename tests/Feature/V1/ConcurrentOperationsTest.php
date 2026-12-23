@@ -24,13 +24,14 @@ class ConcurrentOperationsTest extends TestCase
         $jobs=[]; $start=(string)(microtime(true)+1);
         for ($i=0;$i<2;$i++) {
             $pipes=[];
-            $process=proc_open([PHP_BINARY,base_path('tests/v1-concurrency-worker.php'),getenv('V1_TEST_DATABASE'),(string)$user->id,(string)$empresa->id,$kind,$start,(string)$licenseId],[1=>['pipe','w'],2=>['pipe','w']],$pipes,base_path());
+            $process=proc_open([PHP_BINARY,'-d','error_reporting=22527',base_path('tests/v1-concurrency-worker.php'),getenv('V1_TEST_DATABASE'),(string)$user->id,(string)$empresa->id,$kind,$start,(string)$licenseId],[1=>['pipe','w'],2=>['pipe','w']],$pipes,base_path());
             self::assertIsResource($process); $jobs[]=[$process,$pipes];
         }
         $results=[];
         foreach ($jobs as [$process,$pipes]) {
             $out=stream_get_contents($pipes[1]); $err=stream_get_contents($pipes[2]); fclose($pipes[1]);fclose($pipes[2]);
             self::assertSame(0,proc_close($process),$err.' '.$out);
+            self::assertJson($out, 'A saída do worker tem de conter apenas o resultado JSON.');
             $results[]=json_decode($out,true,flags:JSON_THROW_ON_ERROR);
         }
         return $results;
@@ -48,7 +49,7 @@ class ConcurrentOperationsTest extends TestCase
         \App\Models\PautaAduaneira::firstOrCreate(['codigo'=>'0203.11.00'],['descricao'=>'Carnes','uq'=>'kg','rg'=>0,'sadc'=>0,'ua'=>0,'iva'=>0,'ieq'=>0,'requisitos'=>'0','observacao'=>'0']);
         $data=\App\Application\Mercadoria\DTOs\MercadoriaData::fromLivewire(['codigo_aduaneiro'=>'0203.11.00','descricao'=>'Teste','unidade'=>'Kg','quantidade'=>1,'peso'=>2,'preco_unitario'=>100],'licenciamento',$license->id);
         $item=app(\App\Application\Mercadoria\Actions\CriarMercadoriaAction::class)->execute($data);
-        $license->update(['txt_gerado'=>true,'porto_origem'=>'LAD','codigo_banco'=>'0040']);
+        $license->update(['txt_gerado'=>true,'porto_origem'=>'LAD','codigo_banco'=>'0040','tipo_declaracao'=>'4']);
         [$a,$b]=$this->race($user,$empresa,'convert',$license->id);
         self::assertSame($a,$b);
         self::assertSame(1,DB::table('licenciamento_processos')->where('licenciamento_id',$license->id)->count());

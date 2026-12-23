@@ -93,15 +93,16 @@ class LayoutCompatibilityTest extends TestCase
 
     public function test_builder_saves_using_modules_and_dispatches_livewire_three_event(): void
     {
-        $moduleId = DB::table('modules')->insertGetId(['module_name' => 'Teste']);
-        Livewire::test(MenuBuilder::class)->call('create')->set('menu_name', 'Menu de teste')->set('module_id', $moduleId)->set('route', 'dashboard')->call('save')->assertHasNoErrors()->assertDispatched('toast', type: 'success', message: 'Menu salvo.');
-        $this->assertSame(1, Menu::count());
+        $moduleId = DB::table('modules')->insertGetId(['module_name' => 'Teste', 'price' => 0]);
+        Livewire::test(MenuBuilder::class)->call('create')->set('menu_name', 'Menu de teste')->set('module_id', $moduleId)->set('icon', 'fa fa-folder')->set('route', 'dashboard')->call('save')->assertHasNoErrors()->assertDispatched('toast', type: 'success', message: 'Menu salvo.');
+        $this->assertSame(1, Menu::where('module_id', $moduleId)->where('menu_name', 'Menu de teste')->count());
     }
 
     public function test_reorder_is_atomic_and_rejects_cycles(): void
     {
-        $first = Menu::create(['menu_name' => 'A', 'parent_id' => null, 'order_priority' => 0]);
-        $second = Menu::create(['menu_name' => 'B', 'parent_id' => null, 'order_priority' => 1]);
+        $moduleId = DB::table('modules')->insertGetId(['module_name' => 'Ordem teste', 'price' => 0]);
+        $first = Menu::create(['module_id' => $moduleId, 'route' => 'dashboard', 'slug' => 'qa-order-a', 'icon' => 'fa fa-folder', 'menu_name' => 'A', 'parent_id' => null, 'order_priority' => 0]);
+        $second = Menu::create(['module_id' => $moduleId, 'route' => 'dashboard', 'slug' => 'qa-order-b', 'icon' => 'fa fa-folder', 'menu_name' => 'B', 'parent_id' => null, 'order_priority' => 1]);
         $component = Livewire::test(MenuBuilder::class);
         $component->call('saveOrder', [['id' => $first->id, 'parent_id' => $second->id, 'order' => 0], ['id' => $second->id, 'parent_id' => $first->id, 'order' => 0]])->assertHasErrors('parent_id');
         $this->assertNull($first->fresh()->parent_id);
@@ -112,10 +113,11 @@ class LayoutCompatibilityTest extends TestCase
 
     public function test_permission_is_checked_again_on_actions(): void
     {
+        $count = Menu::count();
         $component = Livewire::test(MenuBuilder::class);
         Auth::user()->allowed = false;
         $component->call('saveOrder', [])->assertForbidden();
-        $this->assertSame(0, Menu::count());
+        $this->assertSame($count, Menu::count());
     }
 
     public function test_pending_and_cancelled_widget_states_are_not_presented_as_active(): void

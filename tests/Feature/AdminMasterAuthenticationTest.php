@@ -7,13 +7,21 @@ use Tests\TestCase;
 
 class AdminMasterAuthenticationTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \Illuminate\Support\Facades\Route::middleware('web')->post('/qa-admin-pin', [\App\Http\Controllers\Admin\AdminAuthController::class, 'verifyPin']);
+        \Illuminate\Support\Facades\Route::get('/qa-admin-home', fn () => 'admin')->name('admin.dashboard');
+        app('router')->getRoutes()->refreshNameLookups();
+    }
+
     public function test_admin_pin_is_validated_against_configured_hash(): void
     {
         config([
             'security.admin_master_secret' => Hash::make('654321'),
         ]);
 
-        $response = $this->postJson('/verify-pin', [
+        $response = $this->postJson('/qa-admin-pin', [
             'pin' => '654321',
         ]);
 
@@ -31,7 +39,7 @@ class AdminMasterAuthenticationTest extends TestCase
             'security.admin_master_secret' => Hash::make('654321'),
         ]);
 
-        $response = $this->postJson('/verify-pin', [
+        $response = $this->postJson('/qa-admin-pin', [
             'pin' => '111111',
         ]);
 

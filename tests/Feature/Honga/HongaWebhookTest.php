@@ -26,7 +26,7 @@ class HongaWebhookTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->assertSame('logigate_testing', config('database.connections.mysql.database'));
+        $this->assertSame(getenv('V1_TEST_DATABASE') ?: 'logigate_testing', config('database.connections.mysql.database'));
         config(['honga.webhook_secret' => 'webhook-secret']);
         Bus::fake();
         Http::preventStrayRequests();

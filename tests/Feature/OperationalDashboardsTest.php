@@ -209,7 +209,10 @@ class OperationalDashboardsTest extends TestCase
         $data = $this->snapshot($s, 'licenses');
         self::assertSame(1, $data['kpis']['licensing']);
         self::assertSame(0, $data['kpis']['licensed']);
-        DB::table('proc_licen_sales')->insert(['empresa_id' => $s[1]->id, 'licenciamento_id' => $license->id, 'fatura_id' => 1, 'status_fatura' => 'paga']);
+        $type = DB::table('invoice_types')->insertGetId(['Code' => 'FT', 'Descriptions' => 'Factura fictícia QA']);
+        $invoice = DB::table('sales_invoice')->insertGetId(['invoice_no' => 'FT QA/1', 'invoice_date' => '2026-10-10', 'invoice_date_end' => '2026-11-10',
+            'invoice_type_id' => $type, 'source_id' => $s[0]->id, 'customer_id' => $license->cliente_id, 'empresa_id' => $s[1]->id]);
+        DB::table('proc_licen_sales')->insert(['empresa_id' => $s[1]->id, 'licenciamento_id' => $license->id, 'fatura_id' => $invoice, 'status_fatura' => 'paga']);
         Cache::flush();
         $data = $this->snapshot($s, 'licenses');
         self::assertSame(1, $data['kpis']['licensed']);
@@ -233,10 +236,10 @@ class OperationalDashboardsTest extends TestCase
         $other = $this->scenario('OTHER');
         $process = $this->process($other);
         $license = $this->createLicenciamentoFor($s[1], $s[0], 'LINK');
-        DB::table('licenciamento_processos')->insert(['empresa_id' => $s[1]->id, 'licenciamento_id' => $license->id, 'processo_id' => $process->id]);
+        DB::table('licenciamento_processos')->insert(['empresa_id' => $s[1]->id, 'licenciamento_id' => $license->id, 'processo_id' => $process->id, 'actor_id' => $s[0]->id]);
         self::assertSame(0, $this->snapshot($s, 'licenses')['kpis']['linked']);
         $process = $this->process($s);
-        DB::table('licenciamento_processos')->where('licenciamento_id', $license->id)->update(['processo_id' => $process->id]);
+        DB::table('licenciamento_processos')->where('licenciamento_id', $license->id)->update(['processo_id' => $process->id, 'actor_id' => $s[0]->id]);
         Cache::flush();
         $data = $this->snapshot($s, 'licenses');
         self::assertSame(1, $data['kpis']['linked']);
@@ -286,7 +289,8 @@ class OperationalDashboardsTest extends TestCase
     {
         $s = $this->scenario();
         for ($i = 0; $i < 21; $i++) {
-            $this->process($s, ['TipoTransporte' => $i + 1]);
+            $transport = DB::table('tipo_transportes')->insertGetId(['descricao' => 'Transporte QA '.$i]);
+            $this->process($s, ['TipoTransporte' => $transport]);
         }
         $service = app(OperationalAnalytics::class);
         $f = $this->filters();

@@ -42,7 +42,7 @@ class CentralCompanyAndCheckoutTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->assertSame('logigate_testing', config('database.connections.mysql.database'));
+        $this->assertSame(getenv('V1_TEST_DATABASE') ?: 'logigate_testing', config('database.connections.mysql.database'));
         config(['honga.services_url' => 'https://central.test/services', 'honga.billing_url' => 'https://central.test/billing', 'honga.timeout' => 2]);
         Http::preventStrayRequests();
     }

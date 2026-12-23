@@ -108,14 +108,14 @@ class NavigationIntegrationTest extends TestCase
         $service = app(ModuloAtivacaoService::class);
         $service->ativarModulos($sub);
         $service->ativarModulos($sub);
-        self::assertSame(1, ActivatedModule::count());
-        $row = ActivatedModule::first();
+        self::assertSame(1, ActivatedModule::where('empresa_id', $empresa->id)->count());
+        $row = ActivatedModule::where('empresa_id', $empresa->id)->sole();
         self::assertSame($sub->id, (int) $row->subscricao_id);
         self::assertTrue($row->data_expiracao->eq($sub->data_expiracao));
         $row->update(['active' => false]);
         $service->ativarModulos($sub);
         self::assertFalse($row->fresh()->active);
-        self::assertSame(1, ActivatedModule::count());
+        self::assertSame(1, ActivatedModule::where('empresa_id', $empresa->id)->count());
         self::assertSame($sub->plano_id, $module->planos()->sole()->id);
     }
 
@@ -154,9 +154,11 @@ class NavigationIntegrationTest extends TestCase
         TenantContext::setEmpresa($user, $a);
         $view = Permission::findOrCreate('processos.view', 'web');
         Permission::findOrCreate('processos.create', 'web');
-        $operator = Role::create(['name' => 'Operador', 'guard_name' => 'web', 'empresa_id' => $a->id]);
+        $operator = new Role(['name' => 'Operador', 'guard_name' => 'web', 'empresa_id' => $a->id]);
+        $operator->save();
         $operator->givePermissionTo($view);
-        $trainee = Role::create(['name' => 'Praticante', 'guard_name' => 'web', 'empresa_id' => $a->id]);
+        $trainee = new Role(['name' => 'Praticante', 'guard_name' => 'web', 'empresa_id' => $a->id]);
+        $trainee->save();
         $user->assignRole([$operator, $trainee]);
         $user->givePermissionTo('processos.create');
         $module = Module::create(['module_name' => 'Processos', 'price' => 0]);
@@ -222,7 +224,7 @@ class NavigationIntegrationTest extends TestCase
         $action->execute($sub);
         $action->execute($sub); // Same stale object as a repeated callback.
         self::assertTrue($sub->fresh()->isAtiva());
-        self::assertSame(1, ActivatedModule::count());
+        self::assertSame(1, ActivatedModule::where('empresa_id', $empresa->id)->count());
         self::assertSame([$module->id], app(EffectiveModuleResolver::class)->ids($empresa->id));
     }
 
@@ -261,8 +263,8 @@ class NavigationIntegrationTest extends TestCase
             ->set('menu_name', 'Teste')->set('module_id', $module->id)->set('route', 'processos.index')
             ->set('icon', 'fa fa-folder')->set('group_code', 'not-a-group')->call('save')->assertHasErrors('group_code');
         $component->set('group_code', 'operations')->call('save')->assertHasNoErrors();
-        self::assertSame('operations', Menu::sole()->group_code);
-        self::assertSame($module->id, (int) Menu::sole()->module_id);
+        self::assertSame('operations', Menu::where('module_id', $module->id)->where('menu_name', 'Teste')->sole()->group_code);
+        self::assertSame($module->id, (int) Menu::where('module_id', $module->id)->where('menu_name', 'Teste')->sole()->module_id);
     }
 
     public function test_reconciliation_ambiguous_historical_origin_and_unknown_dates_are_read_only(): void

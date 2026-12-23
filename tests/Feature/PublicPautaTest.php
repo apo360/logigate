@@ -9,6 +9,7 @@ use Tests\Support\IsolatedDatabaseTestCase;
 
 class PublicPautaTest extends IsolatedDatabaseTestCase
 {
+    use \Tests\Feature\Processo\ProcessoTestFixtures;
     protected function setUp(): void
     {
         parent::setUp();
@@ -77,7 +78,7 @@ class PublicPautaTest extends IsolatedDatabaseTestCase
     {
         DB::table('pauta_aduaneira')->where('id', 1)->update(['descricao' => 'Mercadoria <script>window.privateLeak=1</script>']);
         $response = $this->get('/consultar-pauta-aduaneira?q=Mercadoria&tipo=descricao&per_page=10&page=2&pauta_id=1&codigo=0203.01.00')->assertOk()
-            ->assertSee('Consulte a')->assertSee('25 resultados no total.')->assertSee('Descrição da mercadoria ou código pautal')
+            ->assertSee('Encontre a sua mercadoria')->assertSee('25 resultados no total.')->assertSee('Anterior')->assertSee('Seguinte')->assertSee('Descrição da mercadoria ou código pautal')
             ->assertSee('Não indicado na fonte')->assertSee('Ver todos no marketplace')->assertDontSee('<script>window.privateLeak=1</script>', false)->assertDontSee('pauta aduaneira angolana vigente');
         $guide = $this->getJson('/mercado/guia?pauta_id=1&codigo=0203.01.00&pauta_q=Mercadoria&pauta_tipo=descricao&pauta_page=2&pauta_per_page=10')->assertOk();
         $this->get($guide->json('marketplace_url'))->assertOk()->assertSee('q=Mercadoria', false)->assertSee('page=2', false)->assertSee('per_page=10', false);
@@ -107,7 +108,8 @@ class PublicPautaTest extends IsolatedDatabaseTestCase
     public function test_guide_first_page_is_independent_of_pauta_result_pagination(): void
     {
         foreach (range(1, 4) as $id) {
-            DB::table('empresas')->insert(['id' => $id, 'Designacao' => 'Praticante', 'ativo' => 1]);
+            $this->createTenant('PUBLIC-PAUTA-'.$id, $id);
+            DB::table('empresas')->where('id', $id)->update(['Designacao' => 'Praticante', 'ativo' => 1]);
             DB::table('marketplace_profiles')->insert(['id' => $id, 'empresa_id' => $id, 'public_name' => 'Prestador fictício '.$id, 'service_provider' => true, 'published' => true, 'consent_reference' => 'fixture']);
             DB::table('marketplace_specialties')->insert(['profile_id' => $id, 'pauta_id' => 1, 'codigo' => '0203.01.00']);
         }

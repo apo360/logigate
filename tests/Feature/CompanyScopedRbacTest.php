@@ -231,6 +231,7 @@ class CompanyScopedRbacTest extends TestCase
     public function test_company_rbac_and_ownership_both_apply_to_real_process_http_and_policy(): void
     {
         $m = $this->matrix(); extract($m);
+        $this->grantModuleAccess($a); $this->grantModuleAccess($b);
         [$estancia, $tipo] = $this->createLookupData();
         foreach ([$a, $b] as $e) {
             $customer = $this->createCustomer($e, $u, 'S2-'.$e->id);

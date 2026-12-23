@@ -96,7 +96,7 @@ class FacturacaoIntegracaoActionsTest extends TestCase
             $this->markTestSkipped('pdo_mysql não está disponível para testar com MySQL isolado.');
         }
 
-        if ($database !== 'logigate_testing') {
+        if ($database !== (getenv('V1_TEST_DATABASE') ?: 'logigate_testing')) {
             $this->markTestSkipped("Ambiente inseguro: DB_DATABASE mysql deve ser exactamente logigate_testing, recebido [{$database}].");
         }
 

@@ -3,7 +3,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 $env = Dotenv\Dotenv::parse(file_get_contents(dirname(__DIR__) . '/.env'));
 $name = $argv[1] ?? '';
 if (! preg_match('/^logigate_testing_v1_[a-f0-9]{10}$/', $name) || ($env['DB_DATABASE'] ?? '') !== 'logigate_testing') { throw new RuntimeException('Unsafe sandbox.'); }
-foreach ($env as $key => $value) { if (str_starts_with($key, 'DB_') || $key === 'APP_ENV') { $value = $key === 'DB_DATABASE' ? $name : $value; putenv($key . '=' . $value); $_ENV[$key] = $_SERVER[$key] = $value; } }
+foreach ($env as $key => $value) { if (str_starts_with($key, 'DB_') || $key === 'APP_ENV') { $value = $key === 'DB_DATABASE' ? $name : ($key === 'APP_ENV' ? 'testing' : $value); putenv($key . '=' . $value); $_ENV[$key] = $_SERVER[$key] = $value; } }
 $app = require dirname(__DIR__) . '/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 if (Illuminate\Support\Facades\DB::connection()->getDatabaseName() !== $name) { throw new RuntimeException('Target mismatch.'); }

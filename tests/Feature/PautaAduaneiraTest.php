@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Support\Facades\DB;
+
 use App\Application\PautaAduaneira\Actions\AssociarPautaMercadoriaAction;
 use App\Application\PautaAduaneira\Actions\CalcularTaxasPautaAction;
 use App\Application\PautaAduaneira\Actions\CalcularTributacaoProcessoAction;
@@ -233,7 +235,8 @@ class PautaAduaneiraTest extends TestCase
         try {
             return Processo::query()->create(array_merge([
                 'NrProcesso' => 'PROC-TESTE',
-                'TipoProcesso' => 'Importação',
+                'forma_pagamento' => 'RD', 'codigo_banco' => '0040',
+                'TipoProcesso' => (string) DB::table('regiao_aduaneiras')->insertGetId(['codigo' => '4', 'abrev' => 'IM', 'descricao' => 'Importação teste']),
                 'DataAbertura' => now()->toDateString(),
                 'customer_id' => 1,
                 'user_id' => 1,

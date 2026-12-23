@@ -39,7 +39,12 @@ class RegistrationTest extends TestCase
             $this->markTestSkipped('Registration support is not enabled.');
         }
 
+        $this->mock(\App\Http\Controllers\ArquivoController::class)->shouldReceive('createMasterFolder')->andReturnNull();
+        $plan = \App\Models\Plano::create(['nome' => 'Gratuito QA', 'codigo' => 'qa-free', 'descricao' => 'Plano fictício', 'status' => 'activo', 'is_free' => true, 'preco_mensal' => 0, 'preco_trimestral' => 0, 'preco_semestral' => 0, 'preco_anual' => 0]);
+        $this->get('/register?plano='.$plan->id)->assertOk()->assertSee('Gratuito QA');
         $response = $this->post('/register', [
+            'empresa' => 'Empresa fictícia registo', 'nif' => '9531226001',
+            'plano_id' => $plan->id, 'modalidade_pagamento' => 'monthly',
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => 'password',

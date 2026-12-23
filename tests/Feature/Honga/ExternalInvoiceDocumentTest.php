@@ -28,7 +28,7 @@ class ExternalInvoiceDocumentTest extends TestCase
 
     private function setupInvoice(): array
     {
-        $this->assertSame('logigate_testing', config('database.connections.mysql.database'));
+        $this->assertSame(getenv('V1_TEST_DATABASE') ?: 'logigate_testing', config('database.connections.mysql.database'));
         Http::preventStrayRequests();
         config(['hongayetu_facturacao.api_url' => 'https://central.test/logigate/v1']);
         $user = User::create(['name' => 'Invoice test', 'email' => Str::uuid().'@example.test', 'password' => 'password']);
