@@ -4,20 +4,28 @@ namespace App\Http\Controllers;
 
 use App\Application\Arquivo\Actions\UploadDocumentoAction;
 use App\Application\Arquivo\DTOs\UploadDocumentoDTO;
+use App\Application\Arquivo\Services\ArquivoUploadError;
 use App\Domains\Arquivo\Enums\DocumentoCategoriaEnum;
 use App\Domains\Arquivo\Enums\DocumentoContextoEnum;
-use Aws\Exception\AwsException;
-use Aws\S3\Exception\S3Exception;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use App\Domains\Arquivo\Exceptions\UploadDocumentoInvalidoException;
+use App\Models\DocumentoArquivo;
 use App\Services\FileService;
+use App\Support\TenantContext;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class ArquivoController extends AuthenticatedController
 {
     /**
      * Display a listing of the resource.
      */
-
     public function __construct(private readonly FileService $fileService)
     {
         parent::__construct();
@@ -25,11 +33,13 @@ class ArquivoController extends AuthenticatedController
 
     public function index()
     {
+        Gate::authorize('viewAny', [DocumentoArquivo::class, $this->empresa]);
         try {
             $items = $this->fileService->listItems($this->resolveEmpresaId());
+
             return view('arquivos.index', compact('items'));
         } catch (\Exception $e) {
-            return back()->with('error', 'Erro ao listar as pastas: ' . $e->getMessage());
+            return back()->with('error', $this->storageFailure($e, 'Não foi possível listar as pastas. Tente novamente.'));
         }
     }
 
@@ -38,6 +48,8 @@ class ArquivoController extends AuthenticatedController
      */
     public function create($dir = null)
     {
+        Gate::authorize('upload', [DocumentoArquivo::class, $this->empresa]);
+
         return view('arquivos.upload', compact('dir'));
     }
 
@@ -46,8 +58,9 @@ class ArquivoController extends AuthenticatedController
      */
     public function store(Request $request, UploadDocumentoAction $uploadDocumento)
     {
+        Gate::authorize('upload', [DocumentoArquivo::class, $this->empresa]);
         $request->validate([
-            'files' => ['required', 'array', 'min:1'],
+            'files' => ['required', 'array', 'min:1', 'max:8'],
             'files.*' => ['file', 'max:10240'],
             'categoria' => ['nullable', 'string'],
         ]);
@@ -66,8 +79,12 @@ class ArquivoController extends AuthenticatedController
                     uploadedBy: (int) Auth::id(),
                 ));
             }
-        } catch (\Exception $e) {
-            return response()->json(['error' => 'Erro ao fazer upload: ' . $e->getMessage()], 500);
+        } catch (UploadDocumentoInvalidoException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            return response()->json(['error' => ArquivoUploadError::message($e)], 500);
         }
 
         return response()->json(['success' => 'Arquivos carregados com sucesso!'], 200);
@@ -76,14 +93,15 @@ class ArquivoController extends AuthenticatedController
     /**
      * Processa as ações em lote (excluir, mover ou copiar arquivos).
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function bulkActions(Request $request)
     {
+        Gate::authorize('manage', [DocumentoArquivo::class, $this->empresa]);
         // Valida os arquivos selecionados
         $validated = $request->validate([
             'files' => 'required|array|min:1',
+            'files.*' => 'required|string|max:1024',
             'action' => 'required|string|in:delete,move,copy',
             'destination_folder' => 'nullable|string', // Necessário para mover ou copiar
         ]);
@@ -94,15 +112,19 @@ class ArquivoController extends AuthenticatedController
         $destinationFolder = $validated['destination_folder'] ?? null;
 
         try {
-            if (in_array($action, ['move', 'copy'], true) && !$destinationFolder) {
+            if (in_array($action, ['move', 'copy'], true) && ! $destinationFolder) {
                 session()->flash('error', 'O destino para a ação selecionada não foi especificado!');
+
                 return back();
             }
 
             $this->fileService->bulkAction($this->resolveEmpresaId(), $files, $action, $destinationFolder);
             session()->flash('success', 'Arquivos processados com sucesso!');
-        } catch (S3Exception $e) {
-            session()->flash('error', 'Erro ao processar os arquivos: ' . $e->getMessage());
+        } catch (AuthorizationException|HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::warning('ARQUIVO_BULK_FAILED', ['exception' => $e::class]);
+            session()->flash('error', 'Não foi possível concluir a operação. Verifique os ficheiros e tente novamente.');
         }
 
         return back();
@@ -113,11 +135,13 @@ class ArquivoController extends AuthenticatedController
      */
     public function show($arquivo)
     {
+        Gate::authorize('viewAny', [DocumentoArquivo::class, $this->empresa]);
         try {
             $files = $this->fileService->listFolderContents($this->resolveEmpresaId(), $arquivo);
+
             return view('arquivos.show', compact('files', 'arquivo'));
         } catch (\Exception $e) {
-            return back()->with('error', 'Erro ao listar os arquivos: ' . $e->getMessage());
+            return back()->with('error', $this->storageFailure($e, 'Não foi possível listar os arquivos. Tente novamente.'));
         }
     }
 
@@ -126,6 +150,7 @@ class ArquivoController extends AuthenticatedController
      */
     public function createMasterFolder($empresa_id)
     {
+        Gate::authorize('manage', [DocumentoArquivo::class, $this->empresa]);
         $currentEmpresaId = $this->resolveEmpresaId();
         abort_if((int) $empresa_id !== (int) $currentEmpresaId, 403, 'Sem permissão para esta empresa.');
 
@@ -133,22 +158,25 @@ class ArquivoController extends AuthenticatedController
             $this->fileService->createMasterFolder($currentEmpresaId);
 
             return redirect()->back()->with('success', 'Pasta Raiz criada com sucesso.');
-        } catch (AwsException $e) {
-            return redirect()->back()->with('error', 'Erro ao criar a pasta Raiz: ' . $e->getMessage());
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', $this->storageFailure($e, 'Não foi possível criar a pasta raiz. Tente novamente.'));
         }
     }
 
     /**
      * Show the form for creating a new folder.
      */
-     
-    public function PastaView($dir = null){
+    public function PastaView($dir = null)
+    {
+        Gate::authorize('manage', [DocumentoArquivo::class, $this->empresa]);
         $conta = $this->fileService->tenantPrefix($this->resolveEmpresaId());
+
         return view('arquivos.criar_pasta', compact('dir', 'conta'));
     }
 
     public function criarPasta(Request $request)
     {
+        Gate::authorize('manage', [DocumentoArquivo::class, $this->empresa]);
         $request->validate([
             'nome_pasta' => 'required|string|max:255',
             'pasta_raiz' => 'required|string',
@@ -160,12 +188,10 @@ class ArquivoController extends AuthenticatedController
                 $request->input('nome_pasta'),
                 $request->input('pasta_raiz')
             );
-    
+
             return redirect()->back()->with('success', 'Pasta criada com sucesso.');
-        } catch (AwsException $e) {
-            // Tratamento de erro detalhado
-            $errorMessage = $e->getAwsErrorMessage() ?: 'Erro desconhecido ao tentar criar a pasta.';
-            return redirect()->back()->with('error', 'Erro ao criar a pasta: ' . $errorMessage);
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', $this->storageFailure($e, 'Não foi possível criar a pasta. Tente novamente.'));
         }
     }
 
@@ -174,40 +200,43 @@ class ArquivoController extends AuthenticatedController
      */
     public function destroy($arquivo)
     {
+        Gate::authorize('manage', [DocumentoArquivo::class, $this->empresa]);
         try {
             $this->fileService->deleteObject($this->resolveEmpresaId(), $arquivo);
-    
+
             return redirect()->back()->with('success', 'Documento excluído com sucesso!');
-        } catch (AwsException $e) {
-            return redirect()->back()->with('error', 'Erro ao excluir o documento: ' . $e->getMessage());
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', $this->storageFailure($e, 'Não foi possível excluir o documento. Tente novamente.'));
         }
     }
 
     public function download($key)
     {
         $this->denyLegacyKeyRoute();
+        Gate::authorize('manage', [DocumentoArquivo::class, $this->empresa]);
 
         try {
             $result = $this->fileService->downloadObject($this->resolveEmpresaId(), $key);
 
             return response($result['body'])
                 ->header('Content-Type', $result['content_type'])
-                ->header('Content-Disposition', 'attachment; filename="' . $result['filename'] . '"');
-        } catch (AwsException $e) {
-            return redirect()->back()->with('error', 'Erro ao baixar o documento: ' . $e->getMessage());
+                ->header('Content-Disposition', 'attachment; filename="'.$result['filename'].'"');
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', $this->storageFailure($e, 'Não foi possível baixar o documento. Tente novamente.'));
         }
     }
 
     public function visualizar($key)
     {
         $this->denyLegacyKeyRoute();
+        Gate::authorize('manage', [DocumentoArquivo::class, $this->empresa]);
 
         try {
             $presignedUrl = $this->fileService->createPreviewUrl($this->resolveEmpresaId(), $key);
 
-        return redirect($presignedUrl);
-        } catch (AwsException $e) {
-            return redirect()->back()->with('error', 'Erro ao visualizar o documento: ' . $e->getMessage());
+            return redirect($presignedUrl);
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', $this->storageFailure($e, 'Não foi possível visualizar o documento. Tente novamente.'));
         }
     }
 
@@ -216,8 +245,8 @@ class ArquivoController extends AuthenticatedController
      */
     private function resolveEmpresaId(): int
     {
-        $empresaId = \App\Support\TenantContext::empresaId();
-        abort_if(!$empresaId, 403, 'Nenhuma empresa associada ao usuário autenticado.');
+        $empresaId = TenantContext::empresaId();
+        abort_if(! $empresaId, 403, 'Nenhuma empresa associada ao usuário autenticado.');
 
         return (int) $empresaId;
     }
@@ -229,5 +258,16 @@ class ArquivoController extends AuthenticatedController
             403,
             'Rotas legadas por chave de arquivo estão bloqueadas até migração para autorização por documento.'
         );
+    }
+
+    private function storageFailure(\Throwable $exception, string $message): string
+    {
+        if ($exception instanceof AuthorizationException
+            || $exception instanceof HttpExceptionInterface) {
+            throw $exception;
+        }
+        Log::warning('ARQUIVO_OPERATION_FAILED', ['exception' => $exception::class]);
+
+        return $message;
     }
 }

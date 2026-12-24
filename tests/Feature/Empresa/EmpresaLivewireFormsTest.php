@@ -51,6 +51,24 @@ class EmpresaLivewireFormsTest extends TestCase
         $this->signInTenant($this->actor);
     }
 
+    public function test_admin_integracoes_displays_verified_storage_status(): void
+    {
+        config()->set('filesystems.disks.s3', ['driver' => 's3', 'key' => 'test-key', 'secret' => 'test-secret', 'region' => 'auto', 'bucket' => 'test-bucket']);
+        Storage::fake('s3');
+
+        Livewire::test(\App\Livewire\Integracoes\IntegracoesEmpresa::class)
+            ->call('repairStorageRoot')
+            ->assertSet('lastStorageCheck.connected', true)
+            ->assertSet('lastStorageCheck.root_exists', true)
+            ->assertSee('Ligação verificada.')
+            ->assertDontSee('S3 com falha');
+
+        $storage = app(\App\Application\Arquivo\Services\ArquivoStorageService::class);
+        foreach ($storage->defaultFolderPaths($this->empresa) as $path) {
+            $this->assertTrue(Storage::disk('s3')->directoryExists($path->value()));
+        }
+    }
+
     public function test_empresa_profile_loads_and_updates_empresa_one(): void
     {
         $nome = 'Empresa Teste Livewire ' . uniqid();

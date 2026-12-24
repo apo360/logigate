@@ -189,6 +189,7 @@
                                         <td class="px-4 py-3 text-right">
                                             <div class="inline-flex items-center gap-2">
                                                 @can('download', $documento)
+                                                    <a href="{{ route('documentos-arquivo.preview', $documento) }}" class="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300">Abrir</a>
                                                     <button type="button" wire:click="download({{ $documento->id }})" class="rounded-md border border-blue-200 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900/70 dark:text-blue-300 dark:hover:bg-blue-950/40">Download</button>
                                                 @endcan
                                                 @can('delete', $documento)
@@ -217,7 +218,7 @@
                     Destino: {{ $currentFolder?->name ?? 'Documentos Gerais' }}
                 </p>
 
-                <form wire:submit.prevent="upload" class="mt-4 space-y-4">
+                <form wire:submit.prevent="uploadDocumentos" class="mt-4 space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-200">Categoria</label>
                         <select wire:model="categoriaUpload" class="mt-1 w-full rounded-md border-slate-300 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
@@ -240,9 +241,9 @@
                         </p>
                     @endunless
 
-                    <button type="submit" wire:loading.attr="disabled" wire:target="upload,files" @disabled(! $status->configured) class="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
-                        <span wire:loading.remove wire:target="upload">Enviar Documento</span>
-                        <span wire:loading wire:target="upload">A enviar...</span>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="uploadDocumentos,files" @disabled(! $status->configured) class="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+                        <span wire:loading.remove wire:target="uploadDocumentos">Enviar Documento</span>
+                        <span wire:loading wire:target="uploadDocumentos">A enviar...</span>
                     </button>
                 </form>
             </aside>

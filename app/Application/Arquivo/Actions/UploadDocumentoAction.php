@@ -3,7 +3,7 @@
 namespace App\Application\Arquivo\Actions;
 
 use App\Application\Arquivo\DTOs\UploadDocumentoDTO;
-use App\Application\Arquivo\Repositories\DocumentoRepositoryInterface;
+use App\Application\Arquivo\Services\DocumentoUploadService;
 use App\Application\Arquivo\Services\FileAccessService;
 use App\Application\Arquivo\Services\FileStorageService;
 use App\Application\Arquivo\Services\S3PathBuilder;
@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
 final readonly class UploadDocumentoAction
 {
     public function __construct(
-        private DocumentoRepositoryInterface $documentos,
+        private DocumentoUploadService $uploads,
         private S3PathBuilder $pathBuilder,
         private FileStorageService $storage,
         private FileAccessService $access,
@@ -52,10 +52,9 @@ final readonly class UploadDocumentoAction
         $path = $folder
             ? $this->pathBuilder->forFolderUpload($empresaId, $folder, $dto->categoria, $metadata->extension ?: 'bin')
             : $this->pathBuilder->forUpload($dto->contexto, $dto->categoria, $dto->entidadeId, $metadata->extension ?: 'bin', $empresaId);
-        $this->storage->put($path, $dto->file);
         $storedName = basename($path->value());
 
-        return $this->documentos->create([
+        return $this->uploads->store($path, $dto->file, [
             'uuid' => (string) Str::uuid(),
             'empresa_id' => $empresaId,
             'customer_id' => $customerId,

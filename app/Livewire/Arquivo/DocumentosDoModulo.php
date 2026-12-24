@@ -8,6 +8,7 @@ use App\Application\Arquivo\Actions\ListarDocumentosAction;
 use App\Application\Arquivo\Actions\UploadDocumentoAction;
 use App\Application\Arquivo\DTOs\UploadDocumentoDTO;
 use App\Application\Arquivo\Services\ArquivoStorageService;
+use App\Application\Arquivo\Services\ArquivoUploadError;
 use App\Domains\Arquivo\Enums\DocumentoCategoriaEnum;
 use App\Domains\Arquivo\Enums\DocumentoContextoEnum;
 use App\Models\Customer;
@@ -75,16 +76,19 @@ class DocumentosDoModulo extends Component
 
         if (! $this->schemaReady) {
             $this->addError('files', 'A tabela documentos_arquivos ainda não existe. Execute a migration aprovada.');
+
             return;
         }
 
         if (! $this->canUpload()) {
             $this->addError('files', 'Sem permissão para enviar documentos neste módulo.');
+
             return;
         }
 
         if (! $storage->isConfigured()) {
             $this->addError('files', 'S3 não configurado. O upload cloud está desactivado até configuração administrativa.');
+
             return;
         }
 
@@ -113,7 +117,8 @@ class DocumentosDoModulo extends Component
                 ));
             }
         } catch (\Throwable $exception) {
-            $this->addError('files', 'Erro ao enviar documento: ' . $exception->getMessage());
+            $this->addError('files', ArquivoUploadError::message($exception));
+
             return;
         }
 

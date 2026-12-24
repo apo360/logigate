@@ -40,6 +40,7 @@ use App\Infrastructure\FacturacaoIntegracao\Hongayetu\HttpHongayetuFacturacaoCli
 use App\Infrastructure\PaymentGateways\AppyPay\AppyPayGpoClient;
 use App\Infrastructure\PaymentGateways\AppyPay\AppyPayRefClient;
 use App\Infrastructure\Repositories\EloquentEmpresaBancoRepository;
+use App\Infrastructure\Storage\S3CompatibleDiskFactory;
 use App\Models\ContaCorrente;
 use App\Models\Customer;
 use App\Models\CustomerAvenca;
@@ -75,6 +76,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -110,6 +112,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Storage::extend('s3', fn ($app, array $config) => $app->make(S3CompatibleDiskFactory::class)->create($app['filesystem'], $config));
+
         Livewire::addPersistentMiddleware([EnsureModuleEntitlement::class]);
         if (app()->environment('production')) {
             URL::forceScheme('https');

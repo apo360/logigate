@@ -2,8 +2,6 @@
 
 namespace App\Services;
 
-use Aws\Exception\AwsException;
-use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -11,20 +9,23 @@ use Illuminate\Support\Str;
 
 class FileService
 {
-    public function __construct(private readonly ?S3Client $s3Client = null)
-    {
-    }
+    public function __construct(private readonly ?S3Client $s3Client = null) {}
 
     public function listItems(int $empresaId): array
     {
-        $result = $this->client()->listObjectsV2([
+        $pages = $this->client()->getPaginator('ListObjectsV2', [
             'Bucket' => $this->bucket(),
             'Prefix' => $this->tenantPrefix($empresaId),
             'Delimiter' => '/',
         ]);
 
-        $folders = $result['CommonPrefixes'] ?? [];
-        $files = $result['Contents'] ?? [];
+        $folders = [];
+        $files = [];
+        foreach ($pages as $result) {
+            $folders = array_merge($folders, $result['CommonPrefixes'] ?? []);
+            $files = array_merge($files, array_filter($result['Contents'] ?? [],
+                static fn (array $file): bool => ! str_ends_with($file['Key'], '/')));
+        }
 
         $items = array_map(function ($folder) {
             return [
@@ -55,7 +56,7 @@ class FileService
             }
 
             $filename = basename($file->getClientOriginalName());
-            $relativePath = trim($pastaRaiz . '/' . $filename, '/');
+            $relativePath = trim($pastaRaiz.'/'.$filename, '/');
             $filePath = $this->buildTenantKey($empresaId, $relativePath);
 
             $this->client()->putObject([
@@ -68,23 +69,53 @@ class FileService
 
     public function bulkAction(int $empresaId, array $files, string $action, ?string $destinationFolder = null): void
     {
-        foreach ($files as $fileKey) {
-            $normalizedSource = $this->normalizeTenantKey($empresaId, $fileKey);
+        if (! in_array($action, ['delete', 'move', 'copy'], true)) {
+            throw new \InvalidArgumentException('Acção de arquivo inválida.');
+        }
+        // Validate the complete batch before making any changes.
+        $sources = array_map(fn (string $key): string => $this->normalizeTenantKey($empresaId, $key), $files);
+        $destination = $action === 'delete' ? '' : $this->normalizeTenantRelativePath($empresaId, $destinationFolder);
+        $disk = Storage::disk('s3');
+
+        $targets = [];
+        if ($action !== 'delete') {
+            foreach ($sources as $source) {
+                $target = $this->buildTenantKey($empresaId, trim($destination.'/'.basename($source), '/'));
+                if ($source === $target) {
+                    continue;
+                }
+                if (isset($targets[$target]) || $disk->exists($target)) {
+                    throw new \RuntimeException('O destino já contém um ficheiro com o mesmo nome.');
+                }
+                $targets[$target] = true;
+            }
+        }
+
+        foreach ($sources as $normalizedSource) {
 
             if ($action === 'delete') {
-                Storage::disk('s3')->delete($normalizedSource);
+                if (! $disk->delete($normalizedSource)) {
+                    throw new \RuntimeException('Falha ao excluir arquivo no S3.');
+                }
+
                 continue;
             }
 
-            $fileContent = Storage::disk('s3')->get($normalizedSource);
             $newKey = $this->buildTenantKey(
                 $empresaId,
-                trim($this->normalizeTenantRelativePath($empresaId, $destinationFolder) . '/' . basename($normalizedSource), '/')
+                trim($destination.'/'.basename($normalizedSource), '/')
             );
-            Storage::disk('s3')->put($newKey, $fileContent);
+            if ($newKey === $normalizedSource) {
+                continue;
+            }
+            if (! $disk->copy($normalizedSource, $newKey)) {
+                throw new \RuntimeException('Falha ao copiar arquivo no S3; origem preservada.');
+            }
 
             if ($action === 'move') {
-                Storage::disk('s3')->delete($normalizedSource);
+                if (! $disk->delete($normalizedSource)) {
+                    throw new \RuntimeException('Arquivo copiado, mas a origem não pôde ser excluída.');
+                }
             }
         }
     }
@@ -92,12 +123,18 @@ class FileService
     public function listFolderContents(int $empresaId, string $arquivo): array
     {
         $prefix = $this->buildTenantKey($empresaId, $this->normalizeTenantRelativePath($empresaId, $arquivo), true);
-        $result = $this->client()->listObjectsV2([
+        $pages = $this->client()->getPaginator('ListObjectsV2', [
             'Bucket' => $this->bucket(),
             'Prefix' => $prefix,
         ]);
 
-        return $result->get('Contents') ?? [];
+        $files = [];
+        foreach ($pages as $result) {
+            $files = array_merge($files, array_filter($result['Contents'] ?? [],
+                static fn (array $file): bool => ! str_ends_with($file['Key'], '/')));
+        }
+
+        return $files;
     }
 
     public function createMasterFolder(int $empresaId): void
@@ -113,7 +150,7 @@ class FileService
     {
         $caminhoCompleto = $this->buildTenantKey(
             $empresaId,
-            trim($this->normalizeTenantRelativePath($empresaId, $pastaRaiz) . '/' . trim($nomePasta, '/'), '/'),
+            trim($this->normalizeTenantRelativePath($empresaId, $pastaRaiz).'/'.$this->normalizeTenantRelativePath($empresaId, $nomePasta), '/'),
             true
         );
 
@@ -160,7 +197,7 @@ class FileService
 
     public function tenantPrefix(int $empresaId): string
     {
-        return 'empresa/' . $empresaId . '/files/';
+        return 'empresa/'.$empresaId.'/files/';
     }
 
     private function normalizeTenantRelativePath(int $empresaId, ?string $path): string
@@ -171,7 +208,7 @@ class FileService
         $normalized = preg_replace('#/+#', '/', $normalized);
         $normalized = ltrim($normalized, '/');
 
-        $tenantPrefix = 'empresa/' . $empresaId . '/files/';
+        $tenantPrefix = 'empresa/'.$empresaId.'/files/';
         if (Str::startsWith($normalized, $tenantPrefix)) {
             $normalized = substr($normalized, strlen($tenantPrefix));
         }
@@ -199,9 +236,9 @@ class FileService
     private function buildTenantKey(int $empresaId, string $relativePath, bool $asFolder = false): string
     {
         $relativePath = trim($relativePath, '/');
-        $key = $this->tenantPrefix($empresaId) . ($relativePath !== '' ? $relativePath : '');
+        $key = $this->tenantPrefix($empresaId).($relativePath !== '' ? $relativePath : '');
 
-        return $asFolder ? rtrim($key, '/') . '/' : $key;
+        return $asFolder ? rtrim($key, '/').'/' : $key;
     }
 
     private function normalizeTenantKey(int $empresaId, ?string $incomingKey): string
@@ -216,14 +253,7 @@ class FileService
 
     private function client(): S3Client
     {
-        return $this->s3Client ?? new S3Client([
-            'version' => 'latest',
-            'region' => env('AWS_DEFAULT_REGION'),
-            'credentials' => [
-                'key' => env('AWS_ACCESS_KEY_ID'),
-                'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            ],
-        ]);
+        return $this->s3Client ?? Storage::disk('s3')->getClient();
     }
 
     private function bucket(): string

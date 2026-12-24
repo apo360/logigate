@@ -19,7 +19,7 @@ class DocumentoArquivoController extends AuthenticatedController
 
     public function download(DocumentoArquivo $documentoArquivo, GerarUrlAssinadaAction $action): RedirectResponse
     {
-        $url = $action->execute((int) $documentoArquivo->id, Auth::user(), 5);
+        $url = $action->execute((int) $documentoArquivo->id, Auth::user(), 5, download: true);
 
         return redirect()->away($url);
     }

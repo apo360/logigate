@@ -11,6 +11,7 @@ class IntegracoesEmpresa extends EmpresaIntegracoes
         return view('livewire.integracoes.integracoes-empresa', [
             'cards' => $this->cards(),
             'integrations' => $this->integrations(),
+            'storageStatus' => $this->storageStatus(),
         ]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Empresa;
 
+use App\Application\Arquivo\Services\ArquivoUploadError;
 use App\Domains\Empresa\Actions\AtualizarLogotipoEmpresaAction;
 use App\Models\Empresa;
 use Illuminate\Support\Facades\Gate;
@@ -30,7 +31,13 @@ class EmpresaLogo extends Component
             'logotipo' => ['required', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
         ]);
 
-        $this->empresa = app(AtualizarLogotipoEmpresaAction::class)->execute(auth()->user(), $this->empresa, $this->logotipo);
+        try {
+            $this->empresa = app(AtualizarLogotipoEmpresaAction::class)->execute(auth()->user(), $this->empresa, $this->logotipo);
+        } catch (\Throwable $exception) {
+            $this->addError('logotipo', ArquivoUploadError::message($exception));
+
+            return;
+        }
         $this->logotipo = null;
 
         $this->dispatch('toast', type: 'success', message: 'Logotipo atualizado com sucesso.');

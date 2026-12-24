@@ -2,13 +2,17 @@
 
 namespace App\Domains\Empresa\Actions;
 
+use App\Application\Arquivo\Services\EmpresaLogoUrlService;
 use App\Application\Arquivo\Services\FileStorageService;
 use App\Application\Arquivo\Services\S3PathBuilder;
+use App\Domains\Arquivo\ValueObjects\S3Path;
 use App\Domains\Empresa\Repositories\EmpresaRepositoryInterface;
 use App\Models\Empresa;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -18,43 +22,43 @@ final class AtualizarLogotipoEmpresaAction
         private readonly EmpresaRepositoryInterface $empresas,
         private readonly S3PathBuilder $pathBuilder,
         private readonly FileStorageService $storage,
-    ) {
-    }
+        private readonly EmpresaLogoUrlService $logos,
+    ) {}
 
     public function execute(User $actor, Empresa $empresa, UploadedFile $file): Empresa
     {
         Gate::forUser($actor)->authorize('update', $empresa);
 
-        $oldPath = $this->pathFromUrl((string) $empresa->Logotipo);
+        $oldPath = $this->logos->path($empresa);
 
-        if ($oldPath) {
-            Storage::disk('s3')->delete($oldPath);
-        }
-
-        $name = Str::uuid() . '.' . $file->getClientOriginalExtension();
+        $name = Str::uuid().'.'.$file->getClientOriginalExtension();
         $path = $this->pathBuilder->empresaLogotipo($empresa, $name);
         $this->storage->put($path, $file);
-        $url = Storage::disk($this->storage->disk())->url($path->value());
+        try {
+            $url = Storage::disk($this->storage->disk())->url($path->value());
+            $updated = DB::transaction(fn () => $this->empresas->update($empresa, ['Logotipo' => $url]));
+        } catch (\Throwable $exception) {
+            $this->cleanup($empresa, $path);
+            throw $exception;
+        }
 
-        return $this->empresas->update($empresa, ['Logotipo' => $url]);
+        if ($oldPath) {
+            $this->cleanup($empresa, new S3Path($oldPath));
+        }
+
+        return $updated;
     }
 
-    private function pathFromUrl(string $url): ?string
+    private function cleanup(Empresa $empresa, S3Path $path): void
     {
-        if ($url === '') {
-            return null;
+        try {
+            $this->storage->delete($path);
+        } catch (\Throwable $exception) {
+            Log::warning('EMPRESA_LOGO_CLEANUP_FAILED', [
+                'empresa_id' => $empresa->id,
+                'storage_key' => $path->value(),
+                'exception' => $exception::class,
+            ]);
         }
-
-        $base = (string) config('filesystems.disks.s3.url');
-
-        if ($base !== '' && str_starts_with($url, $base)) {
-            return ltrim(substr($url, strlen($base)), '/');
-        }
-
-        $path = ltrim(parse_url($url, PHP_URL_PATH) ?: '', '/');
-
-        return str_contains($path, 'empresa/') || str_contains($path, 'despachantes/') || str_contains($path, 'logigate/empresas/')
-            ? $path
-            : null;
     }
 }

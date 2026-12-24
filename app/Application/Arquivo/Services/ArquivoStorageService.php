@@ -5,6 +5,9 @@ namespace App\Application\Arquivo\Services;
 use App\Application\Arquivo\DTOs\StorageStatusDTO;
 use App\Domains\Arquivo\ValueObjects\S3Path;
 use App\Models\Empresa;
+use Aws\Exception\AwsException;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -46,10 +49,10 @@ class ArquivoStorageService
         }
 
         if (strlen($bucket) <= 6) {
-            return substr($bucket, 0, 1) . '***' . substr($bucket, -1);
+            return substr($bucket, 0, 1).'***'.substr($bucket, -1);
         }
 
-        return substr($bucket, 0, 3) . '***' . substr($bucket, -3);
+        return substr($bucket, 0, 3).'***'.substr($bucket, -3);
     }
 
     public function empresaRootPath(Empresa $empresa): S3Path
@@ -113,7 +116,7 @@ class ArquivoStorageService
         } catch (\Throwable $exception) {
             Log::warning('ARQUIVO_S3_CONNECTION_FAILED', [
                 'empresa_id' => $empresa?->id,
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
 
             return new StorageStatusDTO(
@@ -133,7 +136,7 @@ class ArquivoStorageService
     private function connectionFailureMessage(\Throwable $exception): string
     {
         for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
-            if ($cause instanceof \Aws\Exception\AwsException) {
+            if ($cause instanceof AwsException) {
                 $message = match ($cause->getAwsErrorCode()) {
                     'InvalidAccessKeyId' => 'A chave de acesso S3 configurada não é reconhecida. Actualize as credenciais no ambiente.',
                     'SignatureDoesNotMatch', 'InvalidToken', 'ExpiredToken', 'TokenRefreshRequired' => 'As credenciais S3 são inválidas ou expiraram. Verifique a chave, o segredo e o token de sessão.',
@@ -147,7 +150,7 @@ class ArquivoStorageService
                 }
             }
 
-            if ($cause instanceof \GuzzleHttp\Exception\RequestException || $cause instanceof \GuzzleHttp\Exception\ConnectException) {
+            if ($cause instanceof RequestException || $cause instanceof ConnectException) {
                 if (($cause->getHandlerContext()['errno'] ?? null) === 60) {
                     return 'Falha ao verificar ligação S3: O PHP não conseguiu validar o certificado HTTPS. Configure os certificados CA do servidor.';
                 }
@@ -195,9 +198,21 @@ class ArquivoStorageService
     {
         $this->ensureConfigured();
 
-        $stored = Storage::disk($this->disk())->put($path->value(), fopen($file->getRealPath(), 'rb'), [
-            'visibility' => 'private',
-        ]);
+        $stream = fopen($file->getRealPath(), 'rb');
+        if ($stream === false) {
+            throw new \RuntimeException('Não foi possível ler o documento para envio.');
+        }
+
+        try {
+            $stored = Storage::disk($this->disk())->put($path->value(), $stream, [
+                'visibility' => 'private',
+                'ContentType' => $file->getMimeType() ?: 'application/octet-stream',
+            ]);
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
 
         if (! $stored) {
             throw new \RuntimeException('Falha ao gravar documento no S3 privado.');
@@ -208,20 +223,28 @@ class ArquivoStorageService
     {
         $this->ensureConfigured();
 
-        $stored = Storage::disk($this->disk())->put(rtrim($path->value(), '/') . '/', '', [
+        // Flysystem normalizes a trailing slash away on put(). Its directory API
+        // lets the S3 adapter create an actual prefix marker ending in '/'.
+        Storage::disk($this->disk())->getDriver()->createDirectory(rtrim($path->value(), '/'), [
             'visibility' => 'private',
+            'directory_visibility' => 'private',
         ]);
-
-        if (! $stored) {
-            throw new \RuntimeException('Falha ao criar pasta lógica no S3 privado.');
-        }
     }
 
-    public function temporaryUrl(S3Path $path, int $minutes = 5): string
+    public function delete(S3Path $path): void
     {
         $this->ensureConfigured();
 
-        return Storage::disk($this->disk())->temporaryUrl($path->value(), now()->addMinutes($minutes));
+        if (! Storage::disk($this->disk())->delete($path->value())) {
+            throw new \RuntimeException('Falha ao remover objecto no S3 privado.');
+        }
+    }
+
+    public function temporaryUrl(S3Path $path, int $minutes = 5, array $options = []): string
+    {
+        $this->ensureConfigured();
+
+        return Storage::disk($this->disk())->temporaryUrl($path->value(), now()->addMinutes($minutes), $options);
     }
 
     public function assertPathBelongsToEmpresa(Empresa $empresa, string $path): void

@@ -2,7 +2,7 @@
 
 namespace App\Application\Arquivo\Actions;
 
-use App\Application\Arquivo\Repositories\DocumentoRepositoryInterface;
+use App\Application\Arquivo\Services\DocumentoUploadService;
 use App\Application\Arquivo\Services\FileAccessService;
 use App\Application\Arquivo\Services\FileStorageService;
 use App\Application\Arquivo\Services\S3PathBuilder;
@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 final readonly class UploadDocumentoClientePortalAction
 {
     public function __construct(
-        private DocumentoRepositoryInterface $documentos,
+        private DocumentoUploadService $uploads,
         private S3PathBuilder $pathBuilder,
         private FileStorageService $storage,
         private FileAccessService $access,
@@ -47,9 +47,8 @@ final readonly class UploadDocumentoClientePortalAction
         app(BillingQuota::class)->assertAvailable($empresaId, 'storage_gb', $metadata->sizeBytes);
 
         $path = $this->pathBuilder->forUpload(DocumentoContextoEnum::CUSTOMER, $categoria, (int) $customer->id, $metadata->extension ?: 'bin', $empresaId);
-        $this->storage->put($path, $file);
 
-        return $this->documentos->create([
+        return $this->uploads->store($path, $file, [
             'uuid' => (string) Str::uuid(),
             'empresa_id' => $empresaId,
             'customer_id' => (int) $customer->id,

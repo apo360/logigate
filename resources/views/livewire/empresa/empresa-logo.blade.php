@@ -13,7 +13,7 @@
                 @if($logotipo)
                     <img src="{{ $logotipo->temporaryUrl() }}" class="h-28 w-28 rounded-lg border border-blue-200 object-cover shadow-sm dark:border-blue-900/70" alt="Pré-visualização do novo logotipo">
                 @elseif($empresa->Logotipo)
-                    <img src="{{ $empresa->Logotipo }}" class="h-28 w-28 rounded-lg border border-slate-200 object-cover shadow-sm dark:border-slate-700" alt="Logotipo actual">
+                    <img src="{{ app(\App\Application\Arquivo\Services\EmpresaLogoUrlService::class)->url($empresa) }}" class="h-28 w-28 rounded-lg border border-slate-200 object-cover shadow-sm dark:border-slate-700" alt="Logotipo actual">
                 @else
                     <div class="flex h-28 w-28 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
                         <i class="fas fa-building text-4xl"></i>

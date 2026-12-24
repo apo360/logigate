@@ -26,7 +26,7 @@
             <article class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                 <div class="flex items-center gap-4">
                     @if($empresa->Logotipo)
-                        <img src="{{ $empresa->Logotipo }}" alt="Logotipo de {{ $empresa->Empresa }}" class="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700">
+                        <img src="{{ app(\App\Application\Arquivo\Services\EmpresaLogoUrlService::class)->url($empresa) }}" alt="Logotipo de {{ $empresa->Empresa }}" class="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700">
                     @else
                         <div class="flex h-16 w-16 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
                             <i class="fas fa-building text-2xl"></i>

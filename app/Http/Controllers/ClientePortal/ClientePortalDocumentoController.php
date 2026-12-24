@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers\ClientePortal;
 
-use App\Application\Arquivo\Services\ArquivoStorageService;
-use App\Application\ClientePortal\Services\ClientePortalConsultaService;
 use App\Application\Arquivo\Actions\UploadDocumentoClientePortalAction;
+use App\Application\Arquivo\Services\ArquivoStorageService;
+use App\Application\Arquivo\Services\ArquivoUploadError;
+use App\Application\ClientePortal\Services\ClientePortalConsultaService;
 use App\Domains\Arquivo\Enums\DocumentoCategoriaEnum;
 use App\Domains\Arquivo\ValueObjects\S3Path;
 use App\Http\Controllers\Controller;
@@ -45,7 +46,7 @@ class ClientePortalDocumentoController extends Controller
                 trim((string) ($validated['observacao'] ?? '')) ?: null,
             );
         } catch (\Throwable $exception) {
-            return back()->with('status', 'Não foi possível enviar o documento: ' . $exception->getMessage());
+            return back()->with('status', ArquivoUploadError::message($exception));
         }
 
         return back()->with('status', 'Documento enviado com sucesso.');

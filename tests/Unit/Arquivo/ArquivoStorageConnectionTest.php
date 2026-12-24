@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Arquivo;
 
+use App\Application\Arquivo\DTOs\StorageStatusDTO;
 use App\Application\Arquivo\Services\ArquivoStorageService;
 use App\Domains\Arquivo\ValueObjects\S3Path;
 use App\Models\Empresa;
@@ -10,7 +11,10 @@ use Aws\S3\Exception\S3Exception;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Request;
 use Illuminate\Config\Repository;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Foundation\Application;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Log\LogManager;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -30,11 +34,12 @@ class ArquivoStorageConnectionTest extends TestCase
             'driver' => 's3', 'key' => 'test-key', 'secret' => 'test-secret',
             'region' => 'eu-west-1', 'bucket' => 'test-bucket',
         ]]]]));
-        $app->instance('filesystem', new \Illuminate\Filesystem\FilesystemManager($app));
-        $app->instance('log', new \Illuminate\Log\LogManager($app));
+        $app->instance('filesystem', new FilesystemManager($app));
+        $app->instance('log', new LogManager($app));
         Facade::clearResolvedInstances();
         Facade::setFacadeApplication($app);
-        $this->service = new class extends ArquivoStorageService {
+        $this->service = new class extends ArquivoStorageService
+        {
             public function empresaRootPath(Empresa $empresa): S3Path
             {
                 return new S3Path('logigate/empresas/test-company/');
@@ -122,7 +127,7 @@ class ArquivoStorageConnectionTest extends TestCase
         self::assertStringContainsString('certificados CA', $status->message);
     }
 
-    private function failWith(\Throwable $exception): \App\Application\Arquivo\DTOs\StorageStatusDTO
+    private function failWith(\Throwable $exception): StorageStatusDTO
     {
         $disk = Mockery::mock();
         $disk->shouldReceive('directoryExists')->once()->with('logigate/empresas/test-company/')->andThrow($exception);
@@ -130,5 +135,23 @@ class ArquivoStorageConnectionTest extends TestCase
         Log::shouldReceive('warning')->once();
 
         return $this->service->checkConnection(new Empresa);
+    }
+
+    public function test_upload_sends_private_content_and_closes_stream(): void
+    {
+        $stream = null;
+        $disk = Mockery::mock();
+        $disk->shouldReceive('put')->once()->withArgs(function ($path, $resource, $options) use (&$stream) {
+            $stream = $resource;
+            self::assertSame('company/file.txt', $path);
+            self::assertSame('private', $options['visibility']);
+            self::assertSame('text/plain', $options['ContentType']);
+            self::assertSame('private document', stream_get_contents($resource));
+
+            return true;
+        })->andReturn(true);
+        Storage::shouldReceive('disk')->once()->with('s3')->andReturn($disk);
+        $this->service->put(new S3Path('company/file.txt'), UploadedFile::fake()->createWithContent('file.txt', 'private document'));
+        self::assertFalse(is_resource($stream));
     }
 }

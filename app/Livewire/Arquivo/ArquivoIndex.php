@@ -10,11 +10,14 @@ use App\Application\Arquivo\Actions\UploadDocumentoAction;
 use App\Application\Arquivo\DTOs\UploadDocumentoDTO;
 use App\Application\Arquivo\Repositories\DocumentoRepositoryInterface;
 use App\Application\Arquivo\Services\ArquivoStorageService;
+use App\Application\Arquivo\Services\ArquivoUploadError;
 use App\Domains\Arquivo\Enums\DocumentoCategoriaEnum;
 use App\Domains\Arquivo\Enums\DocumentoContextoEnum;
+use App\Livewire\Concerns\RequiresActiveEmpresa;
 use App\Models\ArquivoPasta;
-use App\Models\Empresa;
 use App\Models\DocumentoArquivo;
+use App\Models\Empresa;
+use App\Support\TenantContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -24,8 +27,7 @@ use Livewire\WithFileUploads;
 
 class ArquivoIndex extends Component
 {
-    use \App\Livewire\Concerns\RequiresActiveEmpresa;
-
+    use RequiresActiveEmpresa;
     use WithFileUploads;
 
     public ?Empresa $empresa = null;
@@ -57,7 +59,7 @@ class ArquivoIndex extends Component
 
     public function hydrate(): void
     {
-        $activeId = \App\Support\TenantContext::empresaId();
+        $activeId = TenantContext::empresaId();
         abort_unless($activeId !== null && (int) $this->empresa?->id === $activeId, 403);
         Gate::forUser(Auth::user())->authorize('viewAny', [DocumentoArquivo::class, $this->empresa]);
     }
@@ -78,17 +80,19 @@ class ArquivoIndex extends Component
         }
     }
 
-    public function upload(UploadDocumentoAction $action, ArquivoStorageService $storage): void
+    public function uploadDocumentos(UploadDocumentoAction $action, ArquivoStorageService $storage): void
     {
         abort_unless($this->empresa, 403);
 
         if (! $this->schemaReady) {
             $this->addError('files', 'A tabela documentos_arquivos ainda não existe. Execute a migration aprovada.');
+
             return;
         }
 
         if (! $storage->isConfigured()) {
             $this->addError('files', 'S3 não configurado. O upload cloud está desactivado até configuração administrativa.');
+
             return;
         }
 
@@ -112,7 +116,8 @@ class ArquivoIndex extends Component
                 ));
             }
         } catch (\Throwable $exception) {
-            $this->addError('files', 'Erro ao enviar documento: ' . $exception->getMessage());
+            $this->addError('files', ArquivoUploadError::message($exception));
+
             return;
         }
 
@@ -126,11 +131,13 @@ class ArquivoIndex extends Component
 
         if (! $this->foldersReady) {
             $this->addError('novaPastaNome', 'A tabela arquivo_pastas ainda não existe. Execute a migration aprovada.');
+
             return;
         }
 
         if (! $this->canCreateFolder()) {
             $this->addError('novaPastaNome', 'Sem permissão para criar pastas.');
+
             return;
         }
 
@@ -149,6 +156,7 @@ class ArquivoIndex extends Component
             );
         } catch (\Throwable $exception) {
             $this->addError('novaPastaNome', $exception->getMessage());
+
             return;
         }
 
@@ -178,7 +186,7 @@ class ArquivoIndex extends Component
 
     public function download(int $documentoId, GerarUrlAssinadaAction $action)
     {
-        return redirect()->away($action->execute($documentoId, Auth::user(), 5));
+        return redirect()->away($action->execute($documentoId, Auth::user(), 5, download: true));
     }
 
     public function remover(int $documentoId, DeleteDocumentoAction $action): void
