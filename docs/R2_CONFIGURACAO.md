@@ -2,6 +2,8 @@
 
 O destino passa a ser o Cloudflare R2 através da API compatível com S3. O código continua a usar o disco Laravel `s3`, os mesmos caminhos e as bibliotecas já instaladas. Os nomes `AWS_*` no ambiente são os parâmetros do cliente S3; neste caso recebem os valores do R2.
 
+Para activar numa VPS/Linux com Nginx e PHP-FPM, seguir [R2_PRODUCAO.md](R2_PRODUCAO.md) e integrar o [fragmento de ambiente de produção](../deploy/r2.production.env.example) no `.env` existente.
+
 ## Ambiente
 
 Para configurar outro ambiente, actualizar o respectivo `.env`. No projecto local `C:\Users\USER\Projetos\logigate`, as credenciais R2 já foram inseridas pelo utilizador e validadas:
